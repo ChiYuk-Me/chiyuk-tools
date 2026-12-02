@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiYuk Tools | FIRE 财务自由计算器 · Hao Li</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="app-header"></div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-grow w-full">
+    <div id="app-nav"></div>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <!-- 标题与模式预设 -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900" data-i18n="fireTitle">FIRE 财务自由与 Coast FIRE 计算器</h1>
+          <p class="text-sm text-slate-500 mt-1" data-i18n="fireDesc">基于安全提取率（如 4% 法则）与实际购买力，测算你的自由目标金额、达成年龄及“滑行自由”临界点。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400" data-i18n="presetsLabel">生活模式:</span>
+          <button onclick="applyFirePreset(30, 60, 40000, 1000, 1500, 4.0, 8.0, 2.5)" class="text-xs px-2.5 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition" data-i18n="presetLean">Lean FIRE (节俭)</button>
+          <button onclick="applyFirePreset(32, 60, 80000, 1400, 2400, 4.0, 8.0, 2.5)" class="text-xs px-2.5 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 transition" data-i18n="presetMadrid">马德里标准 FIRE</button>
+          <button onclick="applyFirePreset(35, 58, 180000, 3000, 4500, 3.5, 8.5, 2.5)" class="text-xs px-2.5 py-1.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition" data-i18n="presetFat">Fat FIRE (宽裕)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+        <!-- 左侧输入 -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="labelCurAge">当前年龄</label>
+              <input type="number" id="curAge" value="32" min="18" max="75"
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="labelRetAge">Coast 目标退休年龄</label>
+              <input type="number" id="retAge" value="60" min="25" max="85"
+                class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelPortfolio">当前已投入生息资产</label>
+            <input type="number" id="curPortfolio" value="80000" min="0" step="5000"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelMonthlySave">每月新增储蓄/投资额</label>
+            <input type="number" id="monthlySave" value="1400" min="0" step="100"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelMonthlyExp">退休后预期月支出 (按今日购买力)</label>
+            <input type="number" id="monthlyExp" value="2400" min="200" step="100"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelSwr">安全提取率 SWR (%)</label>
+              <span id="swrVal" class="font-bold text-blue-600">4.0%</span>
+            </div>
+            <input type="range" id="swr" value="4.0" min="2.5" max="5.5" step="0.1"
+              class="w-full accent-slate-900 cursor-pointer" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <div class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                <label data-i18n="labelNomRet">名义年化 (%)</label>
+                <span id="nomRetVal" class="font-bold text-slate-900">8.0%</span>
+              </div>
+              <input type="range" id="nomRet" value="8.0" min="2" max="15" step="0.5"
+                class="w-full accent-slate-900 cursor-pointer" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+                <label data-i18n="labelInf">通胀率 (%)</label>
+                <span id="infVal" class="font-bold text-amber-600">2.5%</span>
+              </div>
+              <input type="range" id="infRate" value="2.5" min="0" max="8" step="0.5"
+                class="w-full accent-amber-600 cursor-pointer" />
+            </div>
+          </div>
+
+          <div class="pt-2">
+            <button onclick="copyShareLink()" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-lg transition flex items-center justify-center gap-2">
+              <span data-i18n="btnShare">🔗 复制我的 FIRE 规划链接</span>
+            </button>
+            <p id="shareMsg" class="text-xs text-emerald-600 text-center mt-2 h-4"></p>
+          </div>
+        </div>
+
+        <!-- 右侧输出 -->
+        <div class="lg:col-span-8 flex flex-col justify-between">
+          <!-- 核心指标卡 -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+            <div class="bg-slate-900 text-white p-3.5 rounded-xl">
+              <div class="text-xs text-slate-300" data-i18n="resFireTarget">FIRE 目标总额</div>
+              <div id="resFireNum" class="text-lg sm:text-xl font-bold mt-1">-</div>
+              <div id="resAnnualExp" class="text-[11px] text-slate-300 mt-0.5">-</div>
+            </div>
+            <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+              <div class="text-xs text-emerald-800" data-i18n="resFireAge">预计达成自由年龄</div>
+              <div id="resFireAge" class="text-lg sm:text-xl font-bold text-emerald-800 mt-1">-</div>
+              <div id="resYearsLeft" class="text-[11px] text-emerald-700 mt-0.5">-</div>
+            </div>
+            <div class="bg-blue-50 p-3.5 rounded-xl border border-blue-200">
+              <div class="text-xs text-blue-800" data-i18n="resCoastTarget">Coast FIRE 门槛</div>
+              <div id="resCoastNum" class="text-lg sm:text-xl font-bold text-blue-900 mt-1">-</div>
+              <div id="resCoastStatus" class="text-[11px] font-medium mt-0.5">-</div>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="text-xs text-slate-500" data-i18n="resRealRate">扣除通胀实际年化</div>
+              <div id="resRealRate" class="text-lg sm:text-xl font-bold text-slate-800 mt-1">-</div>
+              <div id="resProgressTxt" class="text-[11px] text-slate-500 mt-0.5">-</div>
+            </div>
+          </div>
+
+          <!-- 进度条 -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-5">
+            <div class="flex justify-between text-xs font-medium text-slate-700 mb-1.5">
+              <span data-i18n="progressLabel">当前资产自由进度 (vs FIRE 目标额)</span>
+              <span id="progressPctLabel" class="font-bold text-slate-900">0%</span>
+            </div>
+            <div class="w-full h-3 bg-slate-200 rounded-full overflow-hidden">
+              <div id="progressBar" class="h-full bg-emerald-500 transition-all duration-300" style="width: 0%"></div>
+            </div>
+            <p id="coastExplain" class="text-xs text-slate-500 mt-2"></p>
+          </div>
+
+          <!-- 图表 -->
+          <div class="relative h-64 sm:h-72 w-full">
+            <canvas id="fireChart"></canvas>
+          </div>
+
+          <p class="text-xs text-slate-400 mt-4 leading-relaxed" data-i18n="fireDisclaimer">
+            * 所有金额均已折算为“今日购买力（实际欧元/美元/人民币）”，方便直接对照当前生活成本。Coast FIRE 指当前本金无需再追加储蓄，仅靠复利即可在目标退休年龄达成 FIRE 目标。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="js/common.js"></script>
+  <script>
+    const fireI18n = {
+      zh: {
+        fireTitle: "FIRE 财务自由与 Coast FIRE 计算器",
+        fireDesc: "基于安全提取率（如 4% 法则）与实际购买力，测算你的自由目标金额、达成年龄及“滑行自由”临界点。",
+        presetsLabel: "生活模式:",
+        presetLean: "Lean FIRE (节俭)",
+        presetMadrid: "马德里标准 FIRE",
+        presetFat: "Fat FIRE (宽裕)",
+        labelCurAge: "当前年龄",
+        labelRetAge: "Coast 目标退休年龄",
+        labelPortfolio: "当前已投入生息资产",
+        labelMonthlySave: "每月新增储蓄/投资额",
+        labelMonthlyExp: "退休后预期月支出 (按今日购买力)",
+        labelSwr: "安全提取率 SWR (%)",
+        labelNomRet: "名义年化 (%)",
+        labelInf: "通胀率 (%)",
+        btnShare: "🔗 复制我的 FIRE 规划链接",
+        copiedMsg: "FIRE 规划链接已复制！",
+        resFireTarget: "FIRE 目标总额",
+        resFireAge: "预计达成自由年龄",
+        resCoastTarget: "Coast FIRE 门槛",
+        resRealRate: "扣除通胀实际年化",
+        annualExpSub: "年支出: {amt}",
+        ageSuffix: "{a} 岁",
+        yearsLeftSub: "还需 {y} 年",
+        unreachable: "70年内未达成",
+        alreadyFire: "🎉 已达成财务自由！",
+        coastReached: "✅ 已达标 (可停止追加)",
+        coastMissing: "还差 {amt}",
+        progressSub: "已完成 {p}%",
+        progressLabel: "当前资产自由进度 (vs FIRE 目标额)",
+        coastExplainReached: "恭喜！即使你从今天起每月新增储蓄设为 0，仅靠现有资产复利，到 {age} 岁时也可自然增长至 FIRE 目标额。",
+        coastExplainPending: "只要现有资产积累到 {coast}，之后即可停止强制储蓄，仅靠复利在 {age} 岁时自动跨过自由门槛。",
+        chartAge: "{a} 岁",
+        chartActive: "继续储蓄轨迹 (实际购买力)",
+        chartCoast: "停止存钱轨迹 (Coast 复利)",
+        chartTarget: "FIRE 目标线",
+        fireDisclaimer: "* 所有金额均已折算为“今日购买力”，方便直接对照当前生活成本。Coast FIRE 指当前本金无需再追加储蓄，仅靠复利即可在目标退休年龄达成 FIRE 目标。"
+      },
+      es: {
+        fireTitle: "Calculadora FIRE y Coast FIRE (Independencia Financiera)",
+        fireDesc: "Calcula tu número FIRE según la regla del 4% (SWR), la edad estimada de retiro y tu umbral Coast FIRE en poder adquisitivo real.",
+        presetsLabel: "Perfiles:",
+        presetLean: "Lean FIRE (Austero)",
+        presetMadrid: "Estándar Madrid",
+        presetFat: "Fat FIRE (Holgado)",
+        labelCurAge: "Edad actual",
+        labelRetAge: "Edad objetivo Coast",
+        labelPortfolio: "Patrimonio invertido actual",
+        labelMonthlySave: "Ahorro mensual invertido",
+        labelMonthlyExp: "Gasto mensual al retirarte (hoy)",
+        labelSwr: "Tasa de retiro segura SWR (%)",
+        labelNomRet: "Rentabilidad nominal (%)",
+        labelInf: "Inflación (%)",
+        btnShare: "🔗 Copiar enlace de mi plan FIRE",
+        copiedMsg: "¡Enlace del plan FIRE copiado!",
+        resFireTarget: "Número FIRE objetivo",
+        resFireAge: "Edad estimada FIRE",
+        resCoastTarget: "Umbral Coast FIRE",
+        resRealRate: "Rentabilidad real",
+        annualExpSub: "Gasto anual: {amt}",
+        ageSuffix: "{a} años",
+        yearsLeftSub: "En {y} años",
+        unreachable: "> 70 años",
+        alreadyFire: "🎉 ¡Ya alcanzaste FIRE!",
+        coastReached: "✅ ¡Conseguido!",
+        coastMissing: "Faltan {amt}",
+        progressSub: "Completado {p}%",
+        progressLabel: "Progreso actual hacia tu número FIRE",
+        coastExplainReached: "¡Enhorabuena! Aunque dejaras de aportar hoy mismo, tu capital actual crecerá por sí solo hasta cubrir tu objetivo FIRE a los {age} años.",
+        coastExplainPending: "Al alcanzar {coast} invertidos, podrías dejar de ahorrar y dejar que el interés compuesto alcance tu cifra FIRE a los {age} años.",
+        chartAge: "{a} años",
+        chartActive: "Con aportaciones (valor real)",
+        chartCoast: "Sin nuevas aportaciones (Coast)",
+        chartTarget: "Meta FIRE",
+        fireDisclaimer: "* Todos los cálculos se muestran en poder adquisitivo actual (descontando inflación). Coast FIRE representa el capital necesario hoy para retirarse sin volver a aportar dinero adicional."
+      },
+      en: {
+        fireTitle: "FIRE & Coast FIRE Calculator",
+        fireDesc: "Calculate your Financial Independence target using the Safe Withdrawal Rate (e.g., 4% rule), time to freedom, and Coast FIRE threshold in today's purchasing power.",
+        presetsLabel: "Presets:",
+        presetLean: "Lean FIRE",
+        presetMadrid: "Madrid Standard",
+        presetFat: "Fat FIRE",
+        labelCurAge: "Current Age",
+        labelRetAge: "Target Coast Age",
+        labelPortfolio: "Current Invested Portfolio",
+        labelMonthlySave: "Monthly Savings / Investment",
+        labelMonthlyExp: "Target Monthly Retirement Spend",
+        labelSwr: "Safe Withdrawal Rate SWR (%)",
+        labelNomRet: "Nominal Return (%)",
+        labelInf: "Inflation (%)",
+        btnShare: "🔗 Copy Shareable FIRE Link",
+        copiedMsg: "FIRE plan link copied!",
+        resFireTarget: "FIRE Target Number",
+        resFireAge: "Projected FIRE Age",
+        resCoastTarget: "Coast FIRE Number",
+        resRealRate: "Real Annual Return",
+        annualExpSub: "Annual spend: {amt}",
+        ageSuffix: "Age {a}",
+        yearsLeftSub: "In {y} yrs",
+        unreachable: "> 70 yrs",
+        alreadyFire: "🎉 Already FIRE!",
+        coastReached: "✅ Reached!",
+        coastMissing: "Need {amt}",
+        progressSub: "{p}% funded",
+        progressLabel: "Current Progress Toward FIRE Number",
+        coastExplainReached: "Congrats! Even if you invest $0/€0 more from today, your current portfolio will compound to your FIRE target by age {age}.",
+        coastExplainPending: "Once your portfolio reaches {coast}, you can stop saving aggressively and coast to full FIRE by age {age}.",
+        chartAge: "Age {a}",
+        chartActive: "Continuing Savings (Real Value)",
+        chartCoast: "Stop Saving Today (Coast Path)",
+        chartTarget: "FIRE Target Line",
+        fireDisclaimer: "* All values are expressed in today's purchasing power (inflation-adjusted). Coast FIRE means having enough invested now that compounding alone hits your FIRE number by target age."
+      }
+    };
+
+    let fireChart = null;
+
+    function calculateFire() {
+      const curAge = Math.max(18, parseInt(document.getElementById('curAge').value) || 30);
+      const retAge = Math.max(curAge + 1, parseInt(document.getElementById('retAge').value) || 60);
+      const curPort = Math.max(0, parseFloat(document.getElementById('curPortfolio').value) || 0);
+      const monSave = Math.max(0, parseFloat(document.getElementById('monthlySave').value) || 0);
+      const monExp = Math.max(1, parseFloat(document.getElementById('monthlyExp').value) || 2000);
+      const swr = Math.max(0.5, parseFloat(document.getElementById('swr').value) || 4.0);
+      const nomRet = (parseFloat(document.getElementById('nomRet').value) || 0) / 100;
+      const inf = (parseFloat(document.getElementById('infRate').value) || 0) / 100;
+
+      document.getElementById('swrVal').textContent = swr.toFixed(1) + '%';
+      document.getElementById('nomRetVal').textContent = (nomRet * 100).toFixed(1) + '%';
+      document.getElementById('infVal').textContent = (inf * 100).toFixed(1) + '%';
+
+      // 实际年化收益率（费雪公式）
+      const realAnnual = ((1 + nomRet) / (1 + inf)) - 1;
+      const realMonthly = Math.pow(1 + Math.max(-0.99, realAnnual), 1 / 12) - 1;
+
+      const annualExp = monExp * 12;
+      const fireNum = annualExp / (swr / 100);
+      const yearsToCoast = Math.max(1, retAge - curAge);
+      const coastNum = realAnnual > -0.99
+        ? fireNum / Math.pow(1 + realAnnual, yearsToCoast)
+        : fireNum;
+
+      // 模拟达到 FIRE 的月数
+      let bal = curPort;
+      let months = 0;
+      const maxMonths = 70 * 12;
+      while (bal < fireNum && months < maxMonths) {
+        bal = (bal + monSave) * (1 + realMonthly);
+        months++;
+      }
+
+      const fireReached = bal >= fireNum;
+      const yearsToFire = months / 12;
+      const fireAge = curAge + yearsToFire;
+
+      // 更新卡片
+      document.getElementById('resFireNum').textContent = window.formatMoney(fireNum);
+      document.getElementById('resAnnualExp').textContent = window.t('annualExpSub').replace('{amt}', window.formatMoney(annualExp));
+
+      if (curPort >= fireNum) {
+        document.getElementById('resFireAge').textContent = window.t('ageSuffix').replace('{a}', curAge);
+        document.getElementById('resYearsLeft').textContent = window.t('alreadyFire');
+      } else if (fireReached) {
+        document.getElementById('resFireAge').textContent = window.t('ageSuffix').replace('{a}', fireAge.toFixed(1));
+        document.getElementById('resYearsLeft').textContent = window.t('yearsLeftSub').replace('{y}', yearsToFire.toFixed(1));
+      } else {
+        document.getElementById('resFireAge').textContent = window.t('unreachable');
+        document.getElementById('resYearsLeft').textContent = '-';
+      }
+
+      document.getElementById('resCoastNum').textContent = window.formatMoney(coastNum);
+      const coastStatusEl = document.getElementById('resCoastStatus');
+      const coastExplainEl = document.getElementById('coastExplain');
+      if (curPort >= coastNum) {
+        coastStatusEl.textContent = window.t('coastReached');
+        coastStatusEl.className = "text-[11px] font-semibold text-emerald-700 mt-0.5";
+        coastExplainEl.textContent = window.t('coastExplainReached').replace('{age}', retAge);
+      } else {
+        coastStatusEl.textContent = window.t('coastMissing').replace('{amt}', window.formatMoney(coastNum - curPort));
+        coastStatusEl.className = "text-[11px] font-medium text-blue-700 mt-0.5";
+        coastExplainEl.textContent = window.t('coastExplainPending')
+          .replace('{coast}', window.formatMoney(coastNum))
+          .replace('{age}', retAge);
+      }
+
+      document.getElementById('resRealRate').textContent = (realAnnual * 100).toFixed(2) + '%';
+      const pct = Math.min(100, (curPort / (fireNum || 1)) * 100);
+      document.getElementById('resProgressTxt').textContent = window.t('progressSub').replace('{p}', pct.toFixed(1));
+      document.getElementById('progressPctLabel').textContent = pct.toFixed(1) + '%';
+      document.getElementById('progressBar').style.width = pct + '%';
+
+      // 图表轨迹 (从当前年龄到 max(retAge, 预计达成年龄+3)，上限45年)
+      const horizonYears = Math.min(45, Math.max(yearsToCoast, fireReached ? Math.ceil(yearsToFire) + 3 : 30));
+      const labels = [];
+      const activeData = [];
+      const coastData = [];
+      const targetData = [];
+
+      let aBal = curPort;
+      let cBal = curPort;
+
+      for (let y = 0; y <= horizonYears; y++) {
+        labels.push(window.t('chartAge').replace('{a}', curAge + y));
+        activeData.push(Math.round(aBal));
+        coastData.push(Math.round(cBal));
+        targetData.push(Math.round(fireNum));
+
+        for (let m = 0; m < 12; m++) {
+          aBal = (aBal + monSave) * (1 + realMonthly);
+          cBal = cBal * (1 + realMonthly);
+        }
+      }
+
+      renderFireChart(labels, activeData, coastData, targetData);
+    }
+
+    function renderFireChart(labels, activeData, coastData, targetData) {
+      const ctx = document.getElementById('fireChart').getContext('2d');
+      if (fireChart) fireChart.destroy();
+
+      fireChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: window.t('chartActive'),
+              data: activeData,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.1)',
+              fill: true,
+              borderWidth: 2.5,
+              pointRadius: 1.5,
+              tension: 0.25
+            },
+            {
+              label: window.t('chartCoast'),
+              data: coastData,
+              borderColor: '#3b82f6',
+              borderWidth: 2,
+              pointRadius: 1,
+              tension: 0.25
+            },
+            {
+              label: window.t('chartTarget'),
+              data: targetData,
+              borderColor: '#0f172a',
+              borderDash: [6, 4],
+              borderWidth: 2,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { grid: { display: false } },
+            y: { ticks: { callback: v => window.formatMoney(v) } }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: { label: c => `${c.dataset.label}: ${window.formatMoney(c.raw)}` }
+            }
+          }
+        }
+      });
+    }
+
+    function applyFirePreset(cAge, rAge, port, save, exp, swr, nom, inf) {
+      document.getElementById('curAge').value = cAge;
+      document.getElementById('retAge').value = rAge;
+      document.getElementById('curPortfolio').value = port;
+      document.getElementById('monthlySave').value = save;
+      document.getElementById('monthlyExp').value = exp;
+      document.getElementById('swr').value = swr;
+      document.getElementById('nomRet').value = nom;
+      document.getElementById('infRate').value = inf;
+      calculateFire();
+    }
+
+    function copyShareLink() {
+      const params = new URLSearchParams({
+        lang: window.ChiYuk.lang,
+        cur: window.ChiYuk.currency,
+        ca: document.getElementById('curAge').value,
+        ra: document.getElementById('retAge').value,
+        cp: document.getElementById('curPortfolio').value,
+        ms: document.getElementById('monthlySave').value,
+        me: document.getElementById('monthlyExp').value,
+        swr: document.getElementById('swr').value,
+        nr: document.getElementById('nomRet').value,
+        inf: document.getElementById('infRate').value
+      });
+      const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+      navigator.clipboard.writeText(url).then(() => {
+        const msg = document.getElementById('shareMsg');
+        msg.textContent = window.t('copiedMsg');
+        setTimeout(() => msg.textContent = '', 3000);
+      });
+    }
+
+    ['curAge', 'retAge', 'curPortfolio', 'monthlySave', 'monthlyExp', 'swr', 'nomRet', 'infRate'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calculateFire);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.initChiYukPage({
+        activeNav: 'fire',
+        pageI18n: fireI18n,
+        onRender: calculateFire,
+        initFromParams: (params) => {
+          if (params.has('ca')) document.getElementById('curAge').value = params.get('ca');
+          if (params.has('ra')) document.getElementById('retAge').value = params.get('ra');
+          if (params.has('cp')) document.getElementById('curPortfolio').value = params.get('cp');
+          if (params.has('ms')) document.getElementById('monthlySave').value = params.get('ms');
+          if (params.has('me')) document.getElementById('monthlyExp').value = params.get('me');
+          if (params.has('swr')) document.getElementById('swr').value = params.get('swr');
+          if (params.has('nr')) document.getElementById('nomRet').value = params.get('nr');
+          if (params.has('inf')) document.getElementById('infRate').value = params.get('inf');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

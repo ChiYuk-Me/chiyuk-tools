@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiYuk Tools | 标普500历史数据回测器 · Hao Li</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="app-header"></div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-grow w-full">
+    <div id="app-nav"></div>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <!-- 标题与经典危机预设 -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900" data-i18n="btTitle">标普500 (S&P 500) 真实历史回测器</h1>
+          <p class="text-sm text-slate-500 mt-1" data-i18n="btDesc">基于 1980-2025 真实年度全收益（含分红再投资），检验一次性投入、每年定投及股债平衡策略在历史危机中的表现。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400" data-i18n="presetsLabel">历史剧本:</span>
+          <button onclick="applyBtPreset(2000, 2012, 10000, 3000, 70)" class="text-xs px-2.5 py-1.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 transition" data-i18n="preset2000">2000-2012 失落十年</button>
+          <button onclick="applyBtPreset(2008, 2025, 10000, 6000, 80)" class="text-xs px-2.5 py-1.5 rounded-md bg-amber-50 hover:bg-amber-100 text-amber-800 transition" data-i18n="preset2008">2008 危机顶点入场</button>
+          <button onclick="applyBtPreset(1995, 2025, 10000, 5000, 80)" class="text-xs px-2.5 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 transition" data-i18n="preset30y">1995-2025 近30年</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+        <!-- 左侧参数 -->
+        <div class="lg:col-span-4 space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="labelStartYr">开始年份</label>
+              <select id="startYear" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"></select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="labelEndYr">结束年份</label>
+              <select id="endYear" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none"></select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelInit">期初投入本金</label>
+            <input type="number" id="btInit" value="10000" min="0" step="1000"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelAnnualAdd">每年初追加定投额</label>
+            <input type="number" id="btAnnual" value="5000" min="0" step="500"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelMix">对比策略：标普500 仓位 (%)</label>
+              <span id="mixVal" class="font-bold text-blue-600">70% / 30%</span>
+            </div>
+            <input type="range" id="stockMix" value="70" min="20" max="90" step="10"
+              class="w-full accent-slate-900 cursor-pointer" />
+            <p class="text-[11px] text-slate-400 mt-0.5" data-i18n="mixHint">剩余比例配置稳健固收/国债（假设年化 3.5%，每年再平衡）</p>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" data-i18n="labelTer">ETF 年费率 TER (%)</label>
+              <input type="number" id="btTer" value="0.07" min="0" max="2" step="0.01"
+                class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" data-i18n="labelBondRate">固收部分年化 (%)</label>
+              <input type="number" id="bondRate" value="3.5" min="0" max="8" step="0.25"
+                class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+          </div>
+
+          <button onclick="copyShareLink()" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-lg transition flex items-center justify-center gap-2">
+            <span data-i18n="btnShare">🔗 复制回测方案链接</span>
+          </button>
+          <p id="shareMsg" class="text-xs text-emerald-600 text-center h-4"></p>
+        </div>
+
+        <!-- 右侧结果 -->
+        <div class="lg:col-span-8 flex flex-col">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+            <div class="bg-slate-900 text-white p-3.5 rounded-xl">
+              <div class="text-xs text-slate-300" data-i18n="res100Final">100% 标普500 期末</div>
+              <div id="res100Final" class="text-lg sm:text-xl font-bold mt-1">-</div>
+              <div id="res100Multiple" class="text-[11px] text-emerald-400 mt-0.5">-</div>
+            </div>
+            <div class="bg-blue-50 p-3.5 rounded-xl border border-blue-200">
+              <div class="text-xs text-blue-800" data-i18n="resMixFinal">股债平衡组合期末</div>
+              <div id="resMixFinal" class="text-lg sm:text-xl font-bold text-blue-900 mt-1">-</div>
+              <div id="resPrincipalSub" class="text-[11px] text-blue-700 mt-0.5">-</div>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="text-xs text-slate-500" data-i18n="resCagr">组合时间加权年化 (TWR)</div>
+              <div id="resCagr" class="text-lg sm:text-xl font-bold text-slate-800 mt-1">-</div>
+              <div id="resMixCagr" class="text-[11px] text-slate-500 mt-0.5">-</div>
+            </div>
+            <div class="bg-rose-50 p-3.5 rounded-xl border border-rose-200">
+              <div class="text-xs text-rose-700" data-i18n="resMaxDd">纯股最大年度回撤</div>
+              <div id="resMaxDd" class="text-lg sm:text-xl font-bold text-rose-700 mt-1">-</div>
+              <div id="resMixDd" class="text-[11px] text-slate-600 mt-0.5">-</div>
+            </div>
+          </div>
+
+          <div class="relative h-64 sm:h-72 w-full mb-5">
+            <canvas id="btChart"></canvas>
+          </div>
+
+          <!-- 逐年历史明细表 -->
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleBtTable()" class="w-full px-4 py-2.5 bg-slate-50 hover:bg-slate-100 text-left text-sm font-medium text-slate-700 flex justify-between items-center transition">
+              <span data-i18n="toggleTable">📋 查看逐年历史回报与资产变化明细</span>
+              <span id="btArrow">▼</span>
+            </button>
+            <div id="btTableWrap" class="hidden max-h-64 overflow-y-auto">
+              <table class="w-full text-xs sm:text-sm text-left">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2" data-i18n="colYear">年份</th>
+                    <th class="px-3 py-2" data-i18n="colSpRet">标普500当年回报</th>
+                    <th class="px-3 py-2" data-i18n="colPrincipal">累计本金</th>
+                    <th class="px-3 py-2" data-i18n="colVal100">100% 标普500</th>
+                    <th class="px-3 py-2" data-i18n="colValMix">平衡组合</th>
+                  </tr>
+                </thead>
+                <tbody id="btBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-400 mt-4 leading-relaxed" data-i18n="btDisclaimer">
+            * 历史数据为标普500指数（USD 计价）年度含股息再投资总回报率。实际投资欧元计价 ETF（如 CSPX/VUAA）时还会受 EUR/USD 汇率波动影响；历史表现不代表未来收益。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="data/sp500.js"></script>
+  <script src="js/common.js"></script>
+  <script>
+    const btI18n = {
+      zh: {
+        btTitle: "标普500 (S&P 500) 真实历史回测器",
+        btDesc: "基于 1980-2025 真实年度全收益（含分红再投资），检验一次性投入、每年定投及股债平衡策略在历史危机中的表现。",
+        presetsLabel: "历史剧本:",
+        preset2000: "2000-2012 失落十年",
+        preset2008: "2008 危机顶点入场",
+        preset30y: "1995-2025 近30年",
+        labelStartYr: "开始年份",
+        labelEndYr: "结束年份",
+        labelInit: "期初投入本金",
+        labelAnnualAdd: "每年初追加定投额",
+        labelMix: "对比策略：标普500 仓位 (%)",
+        mixHint: "剩余比例配置稳健固收/国债（每年自动再平衡）",
+        labelTer: "ETF 年费率 TER (%)",
+        labelBondRate: "固收部分年化 (%)",
+        btnShare: "🔗 复制回测方案链接",
+        copiedMsg: "回测链接已复制！",
+        res100Final: "100% 标普500 期末",
+        resMixFinal: "股债平衡组合期末",
+        resCagr: "标普500 几何年化 (TWR)",
+        resMaxDd: "纯股最大年度回撤",
+        principalSub: "累计本金: {amt}",
+        mixCagrSub: "平衡组合年化: {r}%",
+        mixDdSub: "平衡组合最大回撤: {d}%",
+        toggleTable: "📋 查看逐年历史回报与资产变化明细",
+        colYear: "年份",
+        colSpRet: "标普500当年回报",
+        colPrincipal: "累计投入本金",
+        colVal100: "100% 标普500",
+        colValMix: "平衡组合",
+        chartPrincipal: "累计投入本金",
+        chart100: "100% 标普500 (含分红)",
+        chartMix: "{p}% 股 / {b}% 债 (年再平衡)",
+        btDisclaimer: "* 历史数据为标普500指数（USD 计价）1980-2025 年度含股息再投资总回报率。欧洲投资者购买欧元计价 ETF 时还受汇率影响；历史业绩不代表未来。"
+      },
+      es: {
+        btTitle: "Backtest Histórico Real del S&P 500 (1980-2025)",
+        btDesc: "Simula aportaciones periódicas y rebalanceo con datos reales de retorno total (dividendos reinvertidos) durante crisis históricas.",
+        presetsLabel: "Escenarios:",
+        preset2000: "2000-2012 Década Perdida",
+        preset2008: "Entrada pico 2008",
+        preset30y: "1995-2025 (30 años)",
+        labelStartYr: "Año inicio",
+        labelEndYr: "Año fin",
+        labelInit: "Capital inicial",
+        labelAnnualAdd: "Aportación anual (inicio de año)",
+        labelMix: "Cartera mixta: % en S&P 500",
+        mixHint: "El resto en renta fija/bonos con rebalanceo anual",
+        labelTer: "Comisión ETF TER (%)",
+        labelBondRate: "Rentabilidad renta fija (%)",
+        btnShare: "🔗 Copiar enlace de este backtest",
+        copiedMsg: "¡Enlace copiado!",
+        res100Final: "Final 100% S&P 500",
+        resMixFinal: "Final Cartera Mixta",
+        resCagr: "CAGR S&P 500 (TWR)",
+        resMaxDd: "Caída máx. anual S&P 500",
+        principalSub: "Total aportado: {amt}",
+        mixCagrSub: "CAGR Mixta: {r}%",
+        mixDdSub: "Caída máx. Mixta: {d}%",
+        toggleTable: "📋 Ver detalle histórico año a año",
+        colYear: "Año",
+        colSpRet: "Retorno S&P 500",
+        colPrincipal: "Capital aportado",
+        colVal100: "100% S&P 500",
+        colValMix: "Cartera Mixta",
+        chartPrincipal: "Total aportado",
+        chart100: "100% S&P 500 (Total Return)",
+        chartMix: "Mixta {p}% RV / {b}% RF",
+        btDisclaimer: "* Datos reales de retorno total anual del S&P 500 en USD (con dividendos reinvertidos). Para inversores en EUR existe efecto divisa EUR/USD; rentabilidades pasadas no garantizan futuras."
+      },
+      en: {
+        btTitle: "S&P 500 Historical Backtester (1980–2025)",
+        btDesc: "Test lump-sum, annual DCA, and stock/bond rebalancing against real S&P 500 total returns (dividends reinvested) across major market crashes.",
+        presetsLabel: "Scenarios:",
+        preset2000: "2000-2012 Lost Decade",
+        preset2008: "2008 Crash Peak",
+        preset30y: "1995-2025 (30 Yrs)",
+        labelStartYr: "Start Year",
+        labelEndYr: "End Year",
+        labelInit: "Initial Investment",
+        labelAnnualAdd: "Annual Contribution",
+        labelMix: "Compare Portfolio: % S&P 500",
+        mixHint: "Remaining % in fixed income/bonds, rebalanced annually",
+        labelTer: "ETF Expense Ratio TER (%)",
+        labelBondRate: "Fixed Income Yield (%)",
+        btnShare: "🔗 Copy Shareable Backtest Link",
+        copiedMsg: "Backtest link copied!",
+        res100Final: "100% S&P 500 Final",
+        resMixFinal: "Balanced Portfolio Final",
+        resCagr: "S&P 500 Annualized (TWR)",
+        resMaxDd: "S&P 500 Max Annual Drawdown",
+        principalSub: "Total invested: {amt}",
+        mixCagrSub: "Balanced TWR: {r}%",
+        mixDdSub: "Balanced Max DD: {d}%",
+        toggleTable: "📋 View Year-by-Year Historical Breakdown",
+        colYear: "Year",
+        colSpRet: "S&P 500 Return",
+        colPrincipal: "Total Principal",
+        colVal100: "100% S&P 500",
+        colValMix: "Balanced Mix",
+        chartPrincipal: "Total Principal",
+        chart100: "100% S&P 500 (Total Return)",
+        chartMix: "{p}% Stock / {b}% Bond Mix",
+        btDisclaimer: "* Uses historical S&P 500 USD total return (dividends reinvested). EUR-based investors also experience EUR/USD currency swings. Past performance does not guarantee future results."
+      }
+    };
+
+    let btChart = null;
+
+    function populateYears() {
+      const startSel = document.getElementById('startYear');
+      const endSel = document.getElementById('endYear');
+      const years = window.SP500_HISTORY.map(d => d.year);
+      startSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      endSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
+      startSel.value = 1995;
+      endSel.value = 2025;
+    }
+
+    function toggleBtTable() {
+      const w = document.getElementById('btTableWrap');
+      w.classList.toggle('hidden');
+      document.getElementById('btArrow').textContent = w.classList.contains('hidden') ? '▼' : '▲';
+    }
+
+    function runBacktest() {
+      let sYr = parseInt(document.getElementById('startYear').value) || 1995;
+      let eYr = parseInt(document.getElementById('endYear').value) || 2025;
+      if (eYr < sYr) {
+        eYr = sYr;
+        document.getElementById('endYear').value = eYr;
+      }
+
+      const init = Math.max(0, parseFloat(document.getElementById('btInit').value) || 0);
+      const annualAdd = Math.max(0, parseFloat(document.getElementById('btAnnual').value) || 0);
+      const stockPct = parseInt(document.getElementById('stockMix').value) || 70;
+      const bondPct = 100 - stockPct;
+      const ter = Math.max(0, parseFloat(document.getElementById('btTer').value) || 0) / 100;
+      const bondYield = Math.max(0, parseFloat(document.getElementById('bondRate').value) || 0) / 100;
+
+      document.getElementById('mixVal').textContent = `${stockPct}% / ${bondPct}%`;
+
+      const slice = window.SP500_HISTORY.filter(d => d.year >= sYr && d.year <= eYr);
+      const labels = [];
+      const pSeries = [];
+      const s100Series = [];
+      const mixSeries = [];
+      const rows = [];
+
+      let val100 = init;
+      let valMix = init;
+      let principal = init;
+
+      // 用时间加权回报 (TWR) 测算纯粹策略年化与最大年度回撤，不受追加资金干扰
+      let unit100 = 1.0;
+      let unitMix = 1.0;
+      let peak100 = 1.0;
+      let peakMix = 1.0;
+      let maxDd100 = 0;
+      let maxDdMix = 0;
+
+      slice.forEach((item, idx) => {
+        const spNet = (item.ret / 100) - ter;
+        const mixNet = (stockPct / 100) * spNet + (bondPct / 100) * bondYield;
+
+        if (idx > 0) {
+          val100 += annualAdd;
+          valMix += annualAdd;
+          principal += annualAdd;
+        }
+
+        val100 = Math.max(0, val100 * (1 + spNet));
+        valMix = Math.max(0, valMix * (1 + mixNet));
+
+        unit100 = unit100 * (1 + spNet);
+        unitMix = unitMix * (1 + mixNet);
+        if (unit100 > peak100) peak100 = unit100;
+        if (unitMix > peakMix) peakMix = unitMix;
+
+        const dd100 = ((unit100 - peak100) / peak100) * 100;
+        const ddMix = ((unitMix - peakMix) / peakMix) * 100;
+        if (dd100 < maxDd100) maxDd100 = dd100;
+        if (ddMix < maxDdMix) maxDdMix = ddMix;
+
+        labels.push(String(item.year));
+        pSeries.push(Math.round(principal));
+        s100Series.push(Math.round(val100));
+        mixSeries.push(Math.round(valMix));
+
+        rows.push({
+          year: item.year,
+          ret: item.ret,
+          principal,
+          val100,
+          valMix
+        });
+      });
+
+      const nYears = slice.length || 1;
+      const cagr100 = (Math.pow(unit100, 1 / nYears) - 1) * 100;
+      const cagrMix = (Math.pow(unitMix, 1 / nYears) - 1) * 100;
+
+      document.getElementById('res100Final').textContent = window.formatMoney(val100);
+      document.getElementById('res100Multiple').textContent = principal > 0 ? `${(val100 / principal).toFixed(2)}x` : '-';
+      document.getElementById('resMixFinal').textContent = window.formatMoney(valMix);
+      document.getElementById('resPrincipalSub').textContent = window.t('principalSub').replace('{amt}', window.formatMoney(principal));
+
+      document.getElementById('resCagr').textContent = cagr100.toFixed(2) + '%';
+      document.getElementById('resMixCagr').textContent = window.t('mixCagrSub').replace('{r}', cagrMix.toFixed(2));
+
+      document.getElementById('resMaxDd').textContent = maxDd100.toFixed(1) + '%';
+      document.getElementById('resMixDd').textContent = window.t('mixDdSub').replace('{d}', maxDdMix.toFixed(1));
+
+      renderBtChart(labels, pSeries, s100Series, mixSeries, stockPct, bondPct);
+      renderBtTable(rows);
+    }
+
+    function renderBtChart(labels, pSeries, s100Series, mixSeries, stockPct, bondPct) {
+      const ctx = document.getElementById('btChart').getContext('2d');
+      if (btChart) btChart.destroy();
+
+      const mixLabel = window.t('chartMix').replace('{p}', stockPct).replace('{b}', bondPct);
+
+      btChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: window.t('chart100'),
+              data: s100Series,
+              borderColor: '#0f172a',
+              backgroundColor: 'rgba(15, 23, 42, 0.06)',
+              fill: true,
+              borderWidth: 2.5,
+              pointRadius: 2,
+              tension: 0.15
+            },
+            {
+              label: mixLabel,
+              data: mixSeries,
+              borderColor: '#2563eb',
+              borderWidth: 2,
+              pointRadius: 1.5,
+              tension: 0.15
+            },
+            {
+              label: window.t('chartPrincipal'),
+              data: pSeries,
+              borderColor: '#94a3b8',
+              borderDash: [5, 4],
+              borderWidth: 1.8,
+              pointRadius: 0
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { grid: { display: false } },
+            y: { ticks: { callback: v => window.formatMoney(v) } }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: { label: c => `${c.dataset.label}: ${window.formatMoney(c.raw)}` }
+            }
+          }
+        }
+      });
+    }
+
+    function renderBtTable(rows) {
+      document.getElementById('btBody').innerHTML = rows.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-medium">${r.year}</td>
+          <td class="px-3 py-2 font-semibold ${r.ret >= 0 ? 'text-emerald-600' : 'text-rose-600'}">${r.ret >= 0 ? '+' : ''}${r.ret.toFixed(2)}%</td>
+          <td class="px-3 py-2 text-slate-500">${window.formatMoney(r.principal)}</td>
+          <td class="px-3 py-2 font-medium text-slate-900">${window.formatMoney(r.val100)}</td>
+          <td class="px-3 py-2 text-blue-700">${window.formatMoney(r.valMix)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function applyBtPreset(s, e, init, ann, mix) {
+      document.getElementById('startYear').value = s;
+      document.getElementById('endYear').value = e;
+      document.getElementById('btInit').value = init;
+      document.getElementById('btAnnual').value = ann;
+      document.getElementById('stockMix').value = mix;
+      runBacktest();
+    }
+
+    function copyShareLink() {
+      const params = new URLSearchParams({
+        lang: window.ChiYuk.lang,
+        cur: window.ChiYuk.currency,
+        sy: document.getElementById('startYear').value,
+        ey: document.getElementById('endYear').value,
+        in: document.getElementById('btInit').value,
+        an: document.getElementById('btAnnual').value,
+        mx: document.getElementById('stockMix').value,
+        ter: document.getElementById('btTer').value,
+        br: document.getElementById('bondRate').value
+      });
+      const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+      navigator.clipboard.writeText(url).then(() => {
+        const msg = document.getElementById('shareMsg');
+        msg.textContent = window.t('copiedMsg');
+        setTimeout(() => msg.textContent = '', 3000);
+      });
+    }
+
+    ['startYear', 'endYear', 'btInit', 'btAnnual', 'stockMix', 'btTer', 'bondRate'].forEach(id => {
+      document.getElementById(id).addEventListener('input', runBacktest);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      populateYears();
+      window.initChiYukPage({
+        activeNav: 'backtest',
+        pageI18n: btI18n,
+        onRender: runBacktest,
+        initFromParams: (params) => {
+          if (params.has('sy')) document.getElementById('startYear').value = params.get('sy');
+          if (params.has('ey')) document.getElementById('endYear').value = params.get('ey');
+          if (params.has('in')) document.getElementById('btInit').value = params.get('in');
+          if (params.has('an')) document.getElementById('btAnnual').value = params.get('an');
+          if (params.has('mx')) document.getElementById('stockMix').value = params.get('mx');
+          if (params.has('ter')) document.getElementById('btTer').value = params.get('ter');
+          if (params.has('br')) document.getElementById('bondRate').value = params.get('br');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

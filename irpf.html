@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiYuk Tools | 西班牙投资税 IRPF & 指数基金对比 · Hao Li</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="app-header"></div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-grow w-full space-y-8">
+    <div id="app-nav"></div>
+
+    <!-- 模块 A：西班牙 IRPF Base del Ahorro 阶梯计算器 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-2xl font-bold text-slate-900" data-i18n="taxTitle">西班牙投资资本利得税计算器 (IRPF 2026)</h1>
+            <span class="text-xs font-semibold px-2 py-0.5 rounded bg-amber-100 text-amber-800">EUR (€)</span>
+          </div>
+          <p class="text-sm text-slate-500 mt-1" data-i18n="taxDesc">按西班牙 Base del Ahorro 五级累进税率（19% - 30%）精确拆解卖股/ETF/基金的应缴税款与税后净收益。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400" data-i18n="presetsLabel">快速示例:</span>
+          <button onclick="applyTaxPreset(20000, 35000, 20, 500, 0)" class="text-xs px-2.5 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition" data-i18n="presetSmall">赚 1.5万€</button>
+          <button onclick="applyTaxPreset(50000, 120000, 30, 2000, 0)" class="text-xs px-2.5 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 transition" data-i18n="presetMid">赚 7万€</button>
+          <button onclick="applyTaxPreset(100000, 450000, 50, 5000, 0)" class="text-xs px-2.5 py-1.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-700 transition" data-i18n="presetBig">赚 35万€ (触及30%)</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+        <!-- 左侧输入 -->
+        <div class="lg:col-span-4 space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelBuy">买入成本 (Valor de adquisición)</label>
+            <input type="number" id="buyPrice" value="50000" min="0" step="1000"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelSell">卖出总金额 (Valor de transmisión)</label>
+            <input type="number" id="sellPrice" value="120000" min="0" step="1000"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelFees">买卖券商手续费合计</label>
+            <input type="number" id="brokerFees" value="30" min="0" step="5"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" data-i18n="labelOther">同年其他股息/利息</label>
+              <input type="number" id="otherIncome" value="1500" min="0" step="200"
+                class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" data-i18n="labelLoss">往年可抵扣亏损</label>
+              <input type="number" id="priorLoss" value="0" min="0" step="500"
+                class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+          </div>
+
+          <button onclick="copyShareLink()" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-lg transition flex items-center justify-center gap-2">
+            <span data-i18n="btnShare">🔗 复制税务测算链接分享</span>
+          </button>
+          <p id="shareMsg" class="text-xs text-emerald-600 text-center h-4"></p>
+        </div>
+
+        <!-- 右侧税率拆解 -->
+        <div class="lg:col-span-8">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="text-xs text-slate-500" data-i18n="resGain">本次净资本利得</div>
+              <div id="resCapGain" class="text-lg sm:text-xl font-bold text-slate-900 mt-1">-</div>
+              <div id="resTaxableBase" class="text-[11px] text-slate-500 mt-0.5">-</div>
+            </div>
+            <div class="bg-rose-50 p-3.5 rounded-xl border border-rose-200">
+              <div class="text-xs text-rose-700" data-i18n="resTaxDue">本次卖出新增 IRPF 税</div>
+              <div id="resTaxDue" class="text-lg sm:text-xl font-bold text-rose-700 mt-1">-</div>
+              <div id="resTotalAhorroTax" class="text-[11px] text-rose-600 mt-0.5">-</div>
+            </div>
+            <div class="bg-amber-50 p-3.5 rounded-xl border border-amber-200">
+              <div class="text-xs text-amber-800" data-i18n="resEffRate">实际有效税率</div>
+              <div id="resEffRate" class="text-lg sm:text-xl font-bold text-amber-800 mt-1">-</div>
+              <div id="resMarginal" class="text-[11px] text-amber-700 mt-0.5">-</div>
+            </div>
+            <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+              <div class="text-xs text-emerald-800" data-i18n="resNetProceeds">税后实得总金额</div>
+              <div id="resNetCash" class="text-lg sm:text-xl font-bold text-emerald-800 mt-1">-</div>
+              <div id="resNetProfit" class="text-[11px] text-emerald-700 mt-0.5">-</div>
+            </div>
+          </div>
+
+          <!-- 分段纳税明细表 -->
+          <div class="border border-slate-200 rounded-xl overflow-hidden mb-4">
+            <div class="bg-slate-50 px-4 py-2.5 border-b border-slate-200 text-xs sm:text-sm font-semibold text-slate-700" data-i18n="bracketHeader">
+              📊 西班牙 Base del Ahorro 阶梯计税明细 (合并当年其他储蓄收益)
+            </div>
+            <table class="w-full text-xs sm:text-sm text-left">
+              <thead class="bg-slate-100 text-slate-600">
+                <tr>
+                  <th class="px-3 py-2" data-i18n="colBracket">计税区间 (Tramo)</th>
+                  <th class="px-3 py-2" data-i18n="colRate">税率</th>
+                  <th class="px-3 py-2" data-i18n="colSlice">落入该区间金额</th>
+                  <th class="px-3 py-2" data-i18n="colSliceTax">该段应缴税款</th>
+                </tr>
+              </thead>
+              <tbody id="bracketBody" class="divide-y divide-slate-100"></tbody>
+            </table>
+          </div>
+
+          <p class="text-xs text-slate-400 leading-relaxed" data-i18n="taxNote">
+            * 西班牙储蓄税（Base del Ahorro）全境统一（包括马德里），不设大区差异。计税规则按先入先出（FIFO），卖出亏损可在未来 4 年内抵扣同类型收益。
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模块 B：Fondos Indexados (Traspasos) vs ETF 税务递延对比 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <div class="pb-6 border-b border-slate-100">
+        <h2 class="text-xl font-bold text-slate-900" data-i18n="compTitle">指数基金 (Fondos Indexados) vs. ETF：西班牙“免税转换 (Traspasos)”复利威力对比</h2>
+        <p class="text-sm text-slate-500 mt-1" data-i18n="compDesc">在西班牙，公募指数基金之间调仓或更换产品可免税递延（Traspaso）；而卖出 ETF 换仓会触发当期 IRPF 征税。测算长期调仓下的税后净财富差距。</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+        <div class="lg:col-span-4 space-y-4">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="compInit">初始投资本金 (€)</label>
+            <input type="number" id="compInit" value="50000" min="1000" step="5000"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="compReturn">毛年化收益 (%)</label>
+              <input type="number" id="compReturn" value="8.0" min="1" max="15" step="0.5"
+                class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="compYears">投资年限 (年)</label>
+              <input type="number" id="compYears" value="25" min="5" max="40" step="1"
+                class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="compSwitch">调仓/更换基金频率 (每 N 年换仓一次)</label>
+            <select id="compFreq" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none">
+              <option value="2" data-i18n="freq2">每 2 年调仓/切换一次</option>
+              <option value="3" selected data-i18n="freq3">每 3 年调仓/切换一次</option>
+              <option value="5" data-i18n="freq5">每 5 年调仓/切换一次</option>
+              <option value="10" data-i18n="freq10">每 10 年调仓/切换一次</option>
+            </select>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" data-i18n="compFondoTer">指数基金 TER (%)</label>
+              <input type="number" id="fondoTer" value="0.20" min="0" max="2" step="0.05"
+                class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" data-i18n="compEtfTer">ETF TER (%)</label>
+              <input type="number" id="etfTer" value="0.12" min="0" max="2" step="0.05"
+                class="w-full px-2.5 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8 flex flex-col justify-between">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-5">
+            <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-200">
+              <div class="text-xs text-emerald-800" data-i18n="resFondoNet">指数基金最终税后净值</div>
+              <div id="resFondoNet" class="text-lg sm:text-xl font-bold text-emerald-800 mt-1">-</div>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="text-xs text-slate-600" data-i18n="resEtfNet">ETF 最终税后净值</div>
+              <div id="resEtfNet" class="text-lg sm:text-xl font-bold text-slate-800 mt-1">-</div>
+            </div>
+            <div class="bg-blue-50 p-3.5 rounded-xl border border-blue-200">
+              <div class="text-xs text-blue-800" data-i18n="resDiff">税务递延净优势</div>
+              <div id="resDiff" class="text-lg sm:text-xl font-bold text-blue-900 mt-1">-</div>
+            </div>
+          </div>
+
+          <div class="relative h-64 sm:h-72 w-full">
+            <canvas id="compChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="js/common.js"></script>
+  <script>
+    const taxI18n = {
+      zh: {
+        taxTitle: "西班牙投资资本利得税计算器 (IRPF 2026)",
+        taxDesc: "按西班牙 Base del Ahorro 五级累进税率（19% - 30%）精确拆解卖股/ETF/基金的应缴税款与税后净收益。",
+        presetsLabel: "快速示例:",
+        presetSmall: "赚 1.5万€",
+        presetMid: "赚 7万€",
+        presetBig: "赚 35万€ (触及30%)",
+        labelBuy: "买入成本 (Valor de adquisición)",
+        labelSell: "卖出总金额 (Valor de transmisión)",
+        labelFees: "买卖券商手续费合计",
+        labelOther: "同年其他股息/利息",
+        labelLoss: "往年可抵扣亏损",
+        btnShare: "🔗 复制税务测算链接分享",
+        copiedMsg: "税务测算链接已复制！",
+        resGain: "本次净资本利得",
+        resTaxDue: "本次卖出新增 IRPF 税",
+        resEffRate: "实际有效税率",
+        resNetProceeds: "税后实得总金额",
+        taxableSub: "应税基数: {amt}",
+        totalTaxSub: "合并总税: {amt}",
+        marginalSub: "最高边际: {m}%",
+        netProfitSub: "税后净赚: {amt}",
+        bracketHeader: "📊 西班牙 Base del Ahorro 阶梯计税明细 (合并当年其他储蓄收益)",
+        colBracket: "计税区间 (Tramo)",
+        colRate: "税率",
+        colSlice: "落入该区间金额",
+        colSliceTax: "该段应缴税款",
+        taxNote: "* 西班牙储蓄税（Base del Ahorro）全境统一（包括马德里），不设大区差异。计税规则按先入先出（FIFO），卖出亏损可在未来 4 年内抵扣同类型收益。",
+        compTitle: "指数基金 (Fondos Indexados) vs. ETF：西班牙“免税转换 (Traspasos)”复利威力对比",
+        compDesc: "在西班牙，公募指数基金之间调仓或更换产品可免税递延（Traspaso）；而卖出 ETF 换仓会触发当期 IRPF 征税。测算长期调仓下的税后净财富差距。",
+        compInit: "初始投资本金 (€)",
+        compReturn: "毛年化收益 (%)",
+        compYears: "投资年限 (年)",
+        compSwitch: "调仓/更换基金频率 (每 N 年换仓一次)",
+        freq2: "每 2 年调仓/切换一次",
+        freq3: "每 3 年调仓/切换一次",
+        freq5: "每 5 年调仓/切换一次",
+        freq10: "每 10 年调仓/切换一次",
+        compFondoTer: "指数基金 TER (%)",
+        compEtfTer: "ETF TER (%)",
+        resFondoNet: "指数基金最终税后净值",
+        resEtfNet: "ETF 最终税后净值",
+        resDiff: "Traspaso 税务递延净优势",
+        chartYear: "第 {n} 年",
+        chartFondo: "指数基金 (含期末清算扣税后净值)",
+        chartEtf: "ETF (含历次换仓扣税后净值)"
+      },
+      es: {
+        taxTitle: "Calculadora de IRPF del Ahorro en España (2026)",
+        taxDesc: "Desglosa exactamente lo que pagas a Hacienda por vender acciones, ETFs o fondos según los 5 tramos vigentes (19% - 30%).",
+        presetsLabel: "Ejemplos:",
+        presetSmall: "+15k € ganancia",
+        presetMid: "+70k € ganancia",
+        presetBig: "+350k € (Tramo 30%)",
+        labelBuy: "Valor de adquisición (Compra)",
+        labelSell: "Valor de transmisión (Venta)",
+        labelFees: "Comisiones de compra y venta",
+        labelOther: "Otros dividendos/intereses del año",
+        labelLoss: "Pérdidas pendientes de compensar",
+        btnShare: "🔗 Copiar enlace de esta simulación",
+        copiedMsg: "¡Enlace copiado!",
+        resGain: "Ganancia patrimonial neta",
+        resTaxDue: "IRPF adicional por esta venta",
+        resEffRate: "Tipo efectivo real",
+        resNetProceeds: "Dinero neto tras impuestos",
+        taxableSub: "Base gravable: {amt}",
+        totalTaxSub: "Cuota total ahorro: {amt}",
+        marginalSub: "Tipo marginal: {m}%",
+        netProfitSub: "Beneficio neto: {amt}",
+        bracketHeader: "📊 Desglose por tramos Base del Ahorro (incluyendo otros rendimientos)",
+        colBracket: "Tramo de base liquidable",
+        colRate: "Tipo",
+        colSlice: "Base en este tramo",
+        colSliceTax: "Impuesto",
+        taxNote: "* La escala del ahorro del IRPF es idéntica en toda España de régimen común (incluido Madrid). Aplica regla FIFO; las pérdidas pueden compensarse en los 4 años siguientes.",
+        compTitle: "Fondos Indexados vs. ETFs en España: El poder del Traspaso sin peaje fiscal",
+        compDesc: "En España, traspasar entre fondos de inversión no tributa (Art. 94 LIRPF), mientras que rotar ETFs obliga a pasar por Hacienda cada vez. Compara el patrimonio neto final.",
+        compInit: "Capital inicial (€)",
+        compReturn: "Rentabilidad bruta anual (%)",
+        compYears: "Horizonte (años)",
+        compSwitch: "Frecuencia de rotación/rebalanceo",
+        freq2: "Rotación cada 2 años",
+        freq3: "Rotación cada 3 años",
+        freq5: "Rotación cada 5 años",
+        freq10: "Rotación cada 10 años",
+        compFondoTer: "Comisión Fondo TER (%)",
+        compEtfTer: "Comisión ETF TER (%)",
+        resFondoNet: "Valor neto final Fondo (tras IRPF)",
+        resEtfNet: "Valor neto final ETF (tras IRPF)",
+        resDiff: "Ventaja fiscal del Fondo",
+        chartYear: "Año {n}",
+        chartFondo: "Fondo Indexado (neto tras IRPF final)",
+        chartEtf: "ETF (neto tras peajes fiscales)"
+      },
+      en: {
+        taxTitle: "Spain Savings & Capital Gains Tax Calculator (IRPF 2026)",
+        taxDesc: "Break down exact Spanish Base del Ahorro tax across all 5 progressive brackets (19% - 30%) for stock, ETF, and fund sales.",
+        presetsLabel: "Presets:",
+        presetSmall: "€15k Gain",
+        presetMid: "€70k Gain",
+        presetBig: "€350k Gain (30% tier)",
+        labelBuy: "Purchase Cost Basis",
+        labelSell: "Gross Sale Proceeds",
+        labelFees: "Total Buy & Sell Fees",
+        labelOther: "Other Dividends / Interest (Same Year)",
+        labelLoss: "Prior Carry-Forward Losses",
+        btnShare: "🔗 Copy Shareable Tax Link",
+        copiedMsg: "Tax link copied!",
+        resGain: "Net Capital Gain",
+        resTaxDue: "Incremental IRPF on Sale",
+        resEffRate: "Effective Tax Rate",
+        resNetProceeds: "Net Cash After Tax",
+        taxableSub: "Taxable gain: {amt}",
+        totalTaxSub: "Combined tax: {amt}",
+        marginalSub: "Marginal tier: {m}%",
+        netProfitSub: "Net profit: {amt}",
+        bracketHeader: "📊 Spain Base del Ahorro Bracket Breakdown (Combined Annual Savings Base)",
+        colBracket: "Taxable Bracket",
+        colRate: "Rate",
+        colSlice: "Amount in Bracket",
+        colSliceTax: "Tax Due",
+        taxNote: "* Spain's savings tax scale is uniform across common-regime regions including Madrid. FIFO rules apply; capital losses can offset gains for up to 4 years.",
+        compTitle: "Spanish Index Mutual Funds (Traspasos) vs. ETFs: Tax-Deferral Advantage",
+        compDesc: "In Spain, switching between regulated mutual funds (Traspasos) defers 100% of capital gains tax until final withdrawal, whereas selling ETFs triggers tax on every rebalance.",
+        compInit: "Initial Capital (€)",
+        compReturn: "Gross Annual Return (%)",
+        compYears: "Horizon (Years)",
+        compSwitch: "Portfolio Switch / Rebalance Frequency",
+        freq2: "Switch every 2 years",
+        freq3: "Switch every 3 years",
+        freq5: "Switch every 5 years",
+        freq10: "Switch every 10 years",
+        compFondoTer: "Index Fund TER (%)",
+        compEtfTer: "ETF TER (%)",
+        resFondoNet: "Index Fund Final Net (After Tax)",
+        resEtfNet: "ETF Final Net (After Tax)",
+        resDiff: "Tax-Deferral Net Advantage",
+        chartYear: "Year {n}",
+        chartFondo: "Index Fund (Net after final exit tax)",
+        chartEtf: "ETF (Net after periodic tax drag)"
+      }
+    };
+
+    let compChart = null;
+
+    function fmtEur(val) {
+      return new Intl.NumberFormat('es-ES', {
+        style: 'currency',
+        currency: 'EUR',
+        maximumFractionDigits: 0
+      }).format(val);
+    }
+
+    // 2026 西班牙 Base del Ahorro 五级累进计算
+    function calcSpainAhorroTax(amount) {
+      if (amount <= 0) {
+        return {
+          totalTax: 0,
+          marginal: 19,
+          breakdown: [
+            { label: '0 – 6.000 €', rate: 19, base: 0, tax: 0 },
+            { label: '6.000 – 50.000 €', rate: 21, base: 0, tax: 0 },
+            { label: '50.000 – 200.000 €', rate: 23, base: 0, tax: 0 },
+            { label: '200.000 – 300.000 €', rate: 27, base: 0, tax: 0 },
+            { label: '> 300.000 €', rate: 30, base: 0, tax: 0 }
+          ]
+        };
+      }
+      const brackets = [
+        { limit: 6000, rate: 0.19, label: '0 – 6.000 €' },
+        { limit: 50000, rate: 0.21, label: '6.000 – 50.000 €' },
+        { limit: 200000, rate: 0.23, label: '50.000 – 200.000 €' },
+        { limit: 300000, rate: 0.27, label: '200.000 – 300.000 €' },
+        { limit: Infinity, rate: 0.30, label: '> 300.000 €' }
+      ];
+      let prev = 0;
+      let totalTax = 0;
+      let marginal = 19;
+      const breakdown = [];
+      for (const b of brackets) {
+        if (amount > prev) {
+          const slice = Math.min(amount, b.limit) - prev;
+          const tax = slice * b.rate;
+          totalTax += tax;
+          marginal = Math.round(b.rate * 100);
+          breakdown.push({ label: b.label, rate: marginal, base: slice, tax });
+          prev = b.limit;
+        } else {
+          breakdown.push({ label: b.label, rate: Math.round(b.rate * 100), base: 0, tax: 0 });
+        }
+      }
+      return { totalTax, marginal, breakdown };
+    }
+
+    function calculateTaxes() {
+      const buy = Math.max(0, parseFloat(document.getElementById('buyPrice').value) || 0);
+      const sell = Math.max(0, parseFloat(document.getElementById('sellPrice').value) || 0);
+      const fees = Math.max(0, parseFloat(document.getElementById('brokerFees').value) || 0);
+      const other = Math.max(0, parseFloat(document.getElementById('otherIncome').value) || 0);
+      const loss = Math.max(0, parseFloat(document.getElementById('priorLoss').value) || 0);
+
+      const rawGain = sell - buy - fees;
+      const taxableGain = rawGain > 0 ? Math.max(0, rawGain - loss) : 0;
+
+      const baseCombined = other + taxableGain;
+      const taxOtherOnly = calcSpainAhorroTax(other);
+      const taxCombined = calcSpainAhorroTax(baseCombined);
+
+      const saleIncrementalTax = Math.max(0, taxCombined.totalTax - taxOtherOnly.totalTax);
+      const effRate = taxableGain > 0 ? (saleIncrementalTax / taxableGain) * 100 : 0;
+      const netCash = Math.max(0, sell - fees - saleIncrementalTax);
+      const netProfit = rawGain - saleIncrementalTax;
+
+      document.getElementById('resCapGain').textContent = fmtEur(rawGain);
+      document.getElementById('resTaxableBase').textContent = window.t('taxableSub').replace('{amt}', fmtEur(taxableGain));
+
+      document.getElementById('resTaxDue').textContent = fmtEur(saleIncrementalTax);
+      document.getElementById('resTotalAhorroTax').textContent = window.t('totalTaxSub').replace('{amt}', fmtEur(taxCombined.totalTax));
+
+      document.getElementById('resEffRate').textContent = effRate.toFixed(2) + '%';
+      document.getElementById('resMarginal').textContent = window.t('marginalSub').replace('{m}', taxCombined.marginal);
+
+      document.getElementById('resNetCash').textContent = fmtEur(netCash);
+      document.getElementById('resNetProfit').textContent = window.t('netProfitSub').replace('{amt}', fmtEur(netProfit));
+
+      // 渲染分段明细表
+      const tbody = document.getElementById('bracketBody');
+      tbody.innerHTML = taxCombined.breakdown.map(row => `
+        <tr class="${row.base > 0 ? 'bg-white font-medium' : 'bg-slate-50/50 text-slate-400'}">
+          <td class="px-3 py-2">${row.label}</td>
+          <td class="px-3 py-2">${row.rate}%</td>
+          <td class="px-3 py-2">${fmtEur(row.base)}</td>
+          <td class="px-3 py-2 ${row.tax > 0 ? 'text-rose-600 font-semibold' : ''}">${fmtEur(row.tax)}</td>
+        </tr>
+      `).join('');
+
+      calculateComparison();
+    }
+
+    function calculateComparison() {
+      const init = Math.max(100, parseFloat(document.getElementById('compInit').value) || 50000);
+      const grossRet = (parseFloat(document.getElementById('compReturn').value) || 8) / 100;
+      const years = Math.max(1, parseInt(document.getElementById('compYears').value) || 25);
+      const freq = Math.max(1, parseInt(document.getElementById('compFreq').value) || 3);
+      const fTer = Math.max(0, parseFloat(document.getElementById('fondoTer').value) || 0) / 100;
+      const eTer = Math.max(0, parseFloat(document.getElementById('etfTer').value) || 0) / 100;
+
+      const fNetRate = grossRet - fTer;
+      const eNetRate = grossRet - eTer;
+
+      const labels = [];
+      const fondoSeries = [];
+      const etfSeries = [];
+
+      let fVal = init;
+      let eVal = init;
+      let eBasis = init;
+
+      for (let y = 1; y <= years; y++) {
+        fVal = fVal * (1 + fNetRate);
+        eVal = eVal * (1 + eNetRate);
+
+        // 若到了 ETF 换仓年份（且不是最后一年），先缴一次资本利得税
+        if (y % freq === 0 && y < years && eVal > eBasis) {
+          const tax = calcSpainAhorroTax(eVal - eBasis).totalTax;
+          eVal = eVal - tax;
+          eBasis = eVal;
+        }
+
+        // 计算如果在第 y 年清算退出的税后净值
+        const fExitTax = fVal > init ? calcSpainAhorroTax(fVal - init).totalTax : 0;
+        const eExitTax = eVal > eBasis ? calcSpainAhorroTax(eVal - eBasis).totalTax : 0;
+
+        labels.push(window.t('chartYear').replace('{n}', y));
+        fondoSeries.push(Math.round(fVal - fExitTax));
+        etfSeries.push(Math.round(eVal - eExitTax));
+      }
+
+      const finalFondo = fondoSeries[fondoSeries.length - 1] || 0;
+      const finalEtf = etfSeries[etfSeries.length - 1] || 0;
+      const diff = finalFondo - finalEtf;
+
+      document.getElementById('resFondoNet').textContent = fmtEur(finalFondo);
+      document.getElementById('resEtfNet').textContent = fmtEur(finalEtf);
+      document.getElementById('resDiff').textContent = (diff >= 0 ? '+' : '') + fmtEur(diff);
+
+      renderCompChart(labels, fondoSeries, etfSeries);
+    }
+
+    function renderCompChart(labels, fondoSeries, etfSeries) {
+      const ctx = document.getElementById('compChart').getContext('2d');
+      if (compChart) compChart.destroy();
+
+      compChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: window.t('chartFondo'),
+              data: fondoSeries,
+              borderColor: '#10b981',
+              backgroundColor: 'rgba(16, 185, 129, 0.08)',
+              fill: true,
+              borderWidth: 2.5,
+              pointRadius: 1.5,
+              tension: 0.2
+            },
+            {
+              label: window.t('chartEtf'),
+              data: etfSeries,
+              borderColor: '#334155',
+              borderDash: [5, 4],
+              borderWidth: 2,
+              pointRadius: 1.5,
+              tension: 0.2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { grid: { display: false } },
+            y: { ticks: { callback: v => fmtEur(v) } }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: { label: c => `${c.dataset.label}: ${fmtEur(c.raw)}` }
+            }
+          }
+        }
+      });
+    }
+
+    function applyTaxPreset(buy, sell, fees, other, loss) {
+      document.getElementById('buyPrice').value = buy;
+      document.getElementById('sellPrice').value = sell;
+      document.getElementById('brokerFees').value = fees;
+      document.getElementById('otherIncome').value = other;
+      document.getElementById('priorLoss').value = loss;
+      calculateTaxes();
+    }
+
+    function copyShareLink() {
+      const params = new URLSearchParams({
+        lang: window.ChiYuk.lang,
+        b: document.getElementById('buyPrice').value,
+        s: document.getElementById('sellPrice').value,
+        f: document.getElementById('brokerFees').value,
+        o: document.getElementById('otherIncome').value,
+        l: document.getElementById('priorLoss').value
+      });
+      const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+      navigator.clipboard.writeText(url).then(() => {
+        const msg = document.getElementById('shareMsg');
+        msg.textContent = window.t('copiedMsg');
+        setTimeout(() => msg.textContent = '', 3000);
+      });
+    }
+
+    ['buyPrice', 'sellPrice', 'brokerFees', 'otherIncome', 'priorLoss'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calculateTaxes);
+    });
+    ['compInit', 'compReturn', 'compYears', 'compFreq', 'fondoTer', 'etfTer'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calculateComparison);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.initChiYukPage({
+        activeNav: 'tax',
+        pageI18n: taxI18n,
+        onRender: calculateTaxes,
+        initFromParams: (params) => {
+          if (params.has('b')) document.getElementById('buyPrice').value = params.get('b');
+          if (params.has('s')) document.getElementById('sellPrice').value = params.get('s');
+          if (params.has('f')) document.getElementById('brokerFees').value = params.get('f');
+          if (params.has('o')) document.getElementById('otherIncome').value = params.get('o');
+          if (params.has('l')) document.getElementById('priorLoss').value = params.get('l');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

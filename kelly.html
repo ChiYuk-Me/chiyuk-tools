@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiYuk Tools | 仓位管理与凯利公式计算器 · Hao Li</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="app-header"></div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-grow w-full space-y-8">
+    <div id="app-nav"></div>
+
+    <!-- 模块 A：以损定仓（Position Sizing） -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <div class="pb-6 border-b border-slate-100">
+        <h1 class="text-2xl font-bold text-slate-900" data-i18n="posTitle">以损定仓 · 单笔交易风控计算器</h1>
+        <p class="text-sm text-slate-500 mt-1" data-i18n="posDesc">根据账户总资金、最大可承受止损比例与止损距离，科学反推单笔最多可买入的股数与金额。</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+        <div class="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div class="sm:col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelAccount">交易账户总资金</label>
+            <input type="number" id="accBalance" value="25000" min="100" step="500"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelRiskPct">单笔最大承受亏损 (%)</label>
+              <span id="riskPctVal" class="font-bold text-rose-600">1.5%</span>
+            </div>
+            <input type="range" id="riskPct" value="1.5" min="0.25" max="5" step="0.25"
+              class="w-full accent-slate-900 cursor-pointer" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="labelEntry">计划买入价 (Entry)</label>
+            <input type="number" id="entryPrice" value="100" min="0.01" step="1"
+              class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="labelStop">止损价 (Stop-Loss)</label>
+            <input type="number" id="stopPrice" value="92" min="0" step="1"
+              class="w-full px-3 py-2 text-sm border border-rose-300 rounded-lg focus:ring-2 focus:ring-rose-500 focus:outline-none" />
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-medium text-slate-700 mb-1" data-i18n="labelTarget">目标止盈价 (Take-Profit，用于算盈亏比)</label>
+            <input type="number" id="targetPrice" value="120" min="0" step="1"
+              class="w-full px-3 py-2 text-sm border border-emerald-300 rounded-lg focus:ring-2 focus:ring-emerald-600 focus:outline-none" />
+          </div>
+        </div>
+
+        <div class="lg:col-span-7 grid grid-cols-2 sm:grid-cols-2 gap-4 content-center">
+          <div class="bg-slate-900 text-white p-4 rounded-xl">
+            <div class="text-xs text-slate-300" data-i18n="resShares">建议最多买入股数 / 份数</div>
+            <div id="resShares" class="text-2xl font-bold mt-1">-</div>
+            <div id="resRiskPerShare" class="text-xs text-slate-300 mt-1">-</div>
+          </div>
+
+          <div class="bg-blue-50 p-4 rounded-xl border border-blue-200">
+            <div class="text-xs text-blue-800" data-i18n="resPosValue">建议开仓总金额 & 仓位占比</div>
+            <div id="resPosValue" class="text-2xl font-bold text-blue-900 mt-1">-</div>
+            <div id="resPosPct" class="text-xs text-blue-700 mt-1">-</div>
+          </div>
+
+          <div class="bg-rose-50 p-4 rounded-xl border border-rose-200">
+            <div class="text-xs text-rose-700" data-i18n="resMaxLoss">触发止损最大亏损额</div>
+            <div id="resMaxLoss" class="text-2xl font-bold text-rose-700 mt-1">-</div>
+            <div id="resStopDist" class="text-xs text-rose-600 mt-1">-</div>
+          </div>
+
+          <div class="bg-emerald-50 p-4 rounded-xl border border-emerald-200">
+            <div class="text-xs text-emerald-800" data-i18n="resRR">盈亏比 (R:R) & 保本胜率</div>
+            <div id="resRR" class="text-2xl font-bold text-emerald-800 mt-1">-</div>
+            <div id="resBeWin" class="text-xs text-emerald-700 mt-1">-</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 模块 B：凯利公式（Kelly Criterion）与几何增长曲线 -->
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+        <div>
+          <h2 class="text-xl font-bold text-slate-900" data-i18n="kellyTitle">凯利公式 (Kelly Criterion) 最优仓位与复利曲线</h2>
+          <p class="text-sm text-slate-500 mt-1" data-i18n="kellyDesc">根据策略历史胜率与平均盈亏比，计算长期复利最大化仓位。实战中通常采用“半凯利 (Half Kelly)”以大幅降低净值回撤。</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+        <div class="lg:col-span-4 space-y-5">
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelWinRate">策略胜率 Win Rate (%)</label>
+              <span id="winRateVal" class="font-bold text-blue-600">55%</span>
+            </div>
+            <input type="range" id="winRate" value="55" min="10" max="90" step="1"
+              class="w-full accent-slate-900 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelPayoff">平均盈亏比 (Win / Loss Ratio)</label>
+              <span id="payoffVal" class="font-bold text-emerald-600">1.80</span>
+            </div>
+            <input type="range" id="payoffRatio" value="1.8" min="0.5" max="5" step="0.1"
+              class="w-full accent-slate-900 cursor-pointer" />
+          </div>
+
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 space-y-2.5 text-sm">
+            <div class="flex justify-between">
+              <span class="text-slate-500" data-i18n="kFull">全凯利仓位 (Full Kelly):</span>
+              <strong id="resFullKelly" class="text-slate-900">-</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-emerald-700 font-medium" data-i18n="kHalf">实战半凯利 (Half Kelly):</span>
+              <strong id="resHalfKelly" class="text-emerald-700">-</strong>
+            </div>
+            <div class="flex justify-between">
+              <span class="text-slate-500" data-i18n="kQuarter">保守四分凯利 (1/4 Kelly):</span>
+              <strong id="resQuarterKelly" class="text-slate-700">-</strong>
+            </div>
+            <div class="flex justify-between pt-2 border-t border-slate-200">
+              <span class="text-slate-500" data-i18n="kExpect">单笔数学期望值 (R):</span>
+              <strong id="resExpectancy" class="text-slate-900">-</strong>
+            </div>
+          </div>
+
+          <p id="kellyWarn" class="text-xs text-rose-600 font-medium hidden" data-i18n="kellyNegWarn">
+            ⚠️ 当前胜率与盈亏比下数学期望为负，凯利建议空仓 (0%)！
+          </p>
+        </div>
+
+        <div class="lg:col-span-8">
+          <div class="relative h-64 sm:h-72 w-full">
+            <canvas id="kellyChart"></canvas>
+          </div>
+          <p class="text-xs text-slate-400 mt-3 leading-relaxed" data-i18n="kellyDisclaimer">
+            * 曲线纵轴为单次交易对数期望复利增长率 G(f) = p·ln(1+b·f) + (1-p)·ln(1-f)。可见超过全凯利仓位后，长期增长率反而急剧下降甚至变为负值（过度押注导致破产风险）。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="js/common.js"></script>
+  <script>
+    const kellyI18n = {
+      zh: {
+        posTitle: "以损定仓 · 单笔交易风控计算器",
+        posDesc: "根据账户总资金、最大可承受止损比例与止损距离，科学反推单笔最多可买入的股数与金额。",
+        labelAccount: "交易账户总资金",
+        labelRiskPct: "单笔最大承受亏损 (%)",
+        labelEntry: "计划买入价 (Entry)",
+        labelStop: "止损价 (Stop-Loss)",
+        labelTarget: "目标止盈价 (Take-Profit，用于算盈亏比)",
+        resShares: "建议最多买入股数 / 份数",
+        resPosValue: "建议开仓总金额 & 仓位占比",
+        resMaxLoss: "触发止损最大亏损额",
+        resRR: "盈亏比 (R:R) & 保本胜率",
+        riskPerShareSub: "每股止损距离: {amt}",
+        posPctSub: "占总资金: {p}%",
+        stopDistSub: "止损幅度: -{p}%",
+        beWinSub: "保本最低胜率: {p}%",
+        invalidStop: "止损价需低于买入价",
+        kellyTitle: "凯利公式 (Kelly Criterion) 最优仓位与复利曲线",
+        kellyDesc: "根据策略历史胜率与平均盈亏比，计算长期复利最大化仓位。实战中通常采用“半凯利 (Half Kelly)”以大幅降低净值回撤。",
+        labelWinRate: "策略胜率 Win Rate (%)",
+        labelPayoff: "平均盈亏比 (Win / Loss Ratio)",
+        kFull: "全凯利仓位 (Full Kelly):",
+        kHalf: "实战半凯利 (Half Kelly):",
+        kQuarter: "保守四分凯利 (1/4 Kelly):",
+        kExpect: "单笔数学期望值 (R):",
+        kellyNegWarn: "⚠️ 当前胜率与盈亏比下数学期望为负，凯利建议空仓 (0%)！",
+        chartCurveLabel: "预期单笔对数复合增长率 (%)",
+        chartX: "投入仓位比例 (%)",
+        kellyDisclaimer: "* 曲线纵轴为对数期望复合增长率 G(f) = p·ln(1+b·f) + (1-p)·ln(1-f)。超过全凯利仓位后长期复利增长率反而骤降甚至转负。"
+      },
+      es: {
+        posTitle: "Gestión de Posición por Stop-Loss",
+        posDesc: "Calcula exactamente cuántas acciones o participaciones comprar según tu capital total, riesgo máximo por operación y distancia al stop.",
+        labelAccount: "Capital total de la cuenta",
+        labelRiskPct: "Riesgo máximo por operación (%)",
+        labelEntry: "Precio de entrada (Entry)",
+        labelStop: "Precio de Stop-Loss",
+        labelTarget: "Objetivo Take-Profit (para ratio R:R)",
+        resShares: "Máximo de acciones a comprar",
+        resPosValue: "Importe de la posición y %",
+        resMaxLoss: "Pérdida máxima si salta el stop",
+        resRR: "Ratio Beneficio/Riesgo (R:R)",
+        riskPerShareSub: "Riesgo por acción: {amt}",
+        posPctSub: "Peso en cartera: {p}%",
+        stopDistSub: "Distancia stop: -{p}%",
+        beWinSub: "Acierto mínimo empate: {p}%",
+        invalidStop: "El stop debe ser menor que la entrada",
+        kellyTitle: "Criterio de Kelly y Curva de Crecimiento Geométrico",
+        kellyDesc: "Calcula el tamaño óptimo de apuesta según tu tasa de acierto y ratio ganancia/pérdida. En la práctica se recomienda Half Kelly para reducir la volatilidad.",
+        labelWinRate: "Tasa de acierto Win Rate (%)",
+        labelPayoff: "Ratio Ganancia / Pérdida media",
+        kFull: "Kelly Completo (Full Kelly):",
+        kHalf: "Medio Kelly (Half Kelly):",
+        kQuarter: "Cuarto Kelly (1/4 Kelly):",
+        kExpect: "Esperanza matemática (R):",
+        kellyNegWarn: "⚠️ Esperanza matemática negativa: Kelly recomienda no operar (0%).",
+        chartCurveLabel: "Crecimiento logarítmico esperado (%)",
+        chartX: "Tamaño de posición (%)",
+        kellyDisclaimer: "* El eje vertical muestra la tasa de crecimiento geométrico G(f) = p·ln(1+b·f) + (1-p)·ln(1-f). Apostar por encima del Kelly óptimo destruye el rendimiento a largo plazo."
+      },
+      en: {
+        posTitle: "Position Sizing & Stop-Loss Risk Calculator",
+        posDesc: "Determine exact share count and capital allocation based on your account size, max risk per trade, and stop-loss distance.",
+        labelAccount: "Total Trading Account Capital",
+        labelRiskPct: "Max Account Risk per Trade (%)",
+        labelEntry: "Planned Entry Price",
+        labelStop: "Stop-Loss Price",
+        labelTarget: "Take-Profit Target (for R:R)",
+        resShares: "Max Shares / Units to Buy",
+        resPosValue: "Position Value & Allocation",
+        resMaxLoss: "Max Loss at Stop-Loss",
+        resRR: "Risk/Reward & Breakeven Win%",
+        riskPerShareSub: "Risk per share: {amt}",
+        posPctSub: "Account weight: {p}%",
+        stopDistSub: "Stop distance: -{p}%",
+        beWinSub: "Breakeven win rate: {p}%",
+        invalidStop: "Stop must be below entry",
+        kellyTitle: "Kelly Criterion & Geometric Growth Curve",
+        kellyDesc: "Find the mathematically optimal position size for your win rate and payoff ratio. Most traders use Half Kelly to cut drawdowns dramatically.",
+        labelWinRate: "Strategy Win Rate (%)",
+        labelPayoff: "Average Win / Loss Ratio",
+        kFull: "Full Kelly Allocation:",
+        kHalf: "Recommended Half Kelly:",
+        kQuarter: "Conservative 1/4 Kelly:",
+        kExpect: "Trade Expectancy (R):",
+        kellyNegWarn: "⚠️ Negative expectancy! Kelly recommends 0% allocation (do not trade).",
+        chartCurveLabel: "Expected Geometric Growth Rate (%)",
+        chartX: "Position Size (%)",
+        kellyDisclaimer: "* Plots expected log growth G(f) = p·ln(1+b·f) + (1-p)·ln(1-f). Betting beyond Full Kelly lowers compounding and dramatically raises risk of ruin."
+      }
+    };
+
+    let kellyChart = null;
+
+    function calculatePosition() {
+      const acc = Math.max(0, parseFloat(document.getElementById('accBalance').value) || 0);
+      const riskPct = parseFloat(document.getElementById('riskPct').value) || 1.5;
+      const entry = parseFloat(document.getElementById('entryPrice').value) || 0;
+      const stop = parseFloat(document.getElementById('stopPrice').value) || 0;
+      const target = parseFloat(document.getElementById('targetPrice').value) || 0;
+
+      document.getElementById('riskPctVal').textContent = riskPct.toFixed(2) + '%';
+
+      const maxLoss = acc * (riskPct / 100);
+      const riskPerShare = entry - stop;
+
+      document.getElementById('resMaxLoss').textContent = window.formatMoney(maxLoss);
+
+      if (entry <= 0 || riskPerShare <= 0) {
+        document.getElementById('resShares').textContent = '-';
+        document.getElementById('resRiskPerShare').textContent = window.t('invalidStop');
+        document.getElementById('resPosValue').textContent = '-';
+        document.getElementById('resPosPct').textContent = '-';
+        document.getElementById('resStopDist').textContent = '-';
+        document.getElementById('resRR').textContent = '-';
+        document.getElementById('resBeWin').textContent = '-';
+      } else {
+        const shares = Math.floor(maxLoss / riskPerShare);
+        const posValue = shares * entry;
+        const posPct = acc > 0 ? (posValue / acc) * 100 : 0;
+        const stopDistPct = (riskPerShare / entry) * 100;
+        const rewardPerShare = Math.max(0, target - entry);
+        const rr = rewardPerShare / riskPerShare;
+        const beWin = rr > 0 ? (1 / (1 + rr)) * 100 : 100;
+
+        document.getElementById('resShares').textContent = shares.toLocaleString();
+        document.getElementById('resRiskPerShare').textContent = window.t('riskPerShareSub').replace('{amt}', window.formatMoney(riskPerShare, 2));
+        document.getElementById('resPosValue').textContent = window.formatMoney(posValue);
+        document.getElementById('resPosPct').textContent = window.t('posPctSub').replace('{p}', posPct.toFixed(1));
+        document.getElementById('resStopDist').textContent = window.t('stopDistSub').replace('{p}', stopDistPct.toFixed(2));
+        document.getElementById('resRR').textContent = `${rr.toFixed(2)} : 1`;
+        document.getElementById('resBeWin').textContent = window.t('beWinSub').replace('{p}', beWin.toFixed(1));
+      }
+
+      calculateKelly();
+    }
+
+    function calculateKelly() {
+      const p = (parseFloat(document.getElementById('winRate').value) || 55) / 100;
+      const b = parseFloat(document.getElementById('payoffRatio').value) || 1.8;
+      const q = 1 - p;
+
+      document.getElementById('winRateVal').textContent = Math.round(p * 100) + '%';
+      document.getElementById('payoffVal').textContent = b.toFixed(2);
+
+      const rawKelly = p - (q / b);
+      const expectancy = (p * b) - q;
+
+      const fullK = Math.max(0, rawKelly) * 100;
+      const halfK = fullK / 2;
+      const quarterK = fullK / 4;
+
+      document.getElementById('resFullKelly').textContent = fullK.toFixed(1) + '%';
+      document.getElementById('resHalfKelly').textContent = halfK.toFixed(1) + '%';
+      document.getElementById('resQuarterKelly').textContent = quarterK.toFixed(1) + '%';
+      document.getElementById('resExpectancy').textContent = (expectancy >= 0 ? '+' : '') + expectancy.toFixed(2) + ' R';
+
+      const warnEl = document.getElementById('kellyWarn');
+      if (rawKelly <= 0) warnEl.classList.remove('hidden');
+      else warnEl.classList.add('hidden');
+
+      // 绘制 G(f) 对数复合增长率曲线
+      const maxPlot = Math.min(95, Math.max(40, Math.ceil(fullK * 2.2 / 5) * 5));
+      const labels = [];
+      const growthData = [];
+
+      for (let fPct = 0; fPct <= maxPlot; fPct += 2) {
+        const f = fPct / 100;
+        const g = (p * Math.log(1 + b * f) + q * Math.log(1 - f)) * 100;
+        labels.push(fPct + '%');
+        growthData.push(Number(g.toFixed(3)));
+      }
+
+      renderKellyChart(labels, growthData);
+    }
+
+    function renderKellyChart(labels, growthData) {
+      const ctx = document.getElementById('kellyChart').getContext('2d');
+      if (kellyChart) kellyChart.destroy();
+
+      kellyChart = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: window.t('chartCurveLabel'),
+            data: growthData,
+            borderColor: '#0f172a',
+            backgroundColor: 'rgba(16, 185, 129, 0.12)',
+            fill: true,
+            borderWidth: 2.5,
+            pointRadius: 1.5,
+            tension: 0.25
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              title: { display: true, text: window.t('chartX') },
+              grid: { display: false }
+            },
+            y: {
+              ticks: { callback: v => v.toFixed(1) + '%' }
+            }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: { label: c => `${c.dataset.label}: ${c.raw.toFixed(2)}%` }
+            }
+          }
+        }
+      });
+    }
+
+    ['accBalance', 'riskPct', 'entryPrice', 'stopPrice', 'targetPrice'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calculatePosition);
+    });
+    ['winRate', 'payoffRatio'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calculateKelly);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.initChiYukPage({
+        activeNav: 'kelly',
+        pageI18n: kellyI18n,
+        onRender: calculatePosition
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiYuk Tools | 金融 · 经济 · 投资工具箱 — By Hao Li (Madrid)</title>
+  <meta name="description" content="ChiYuk Tools by Hao Li in Madrid, Spain. Free static financial & investment calculators in 中文/ES/EN: DCA, Madrid Mortgage & ITP, FIRE, Spain IRPF Tax, S&P 500 Backtest & Kelly Criterion." />
+  <meta name="author" content="Hao Li" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+  <link rel="canonical" href="https://tools.chiyuk.site/" />
+
+  <!-- Open Graph / 社交分享预览卡片 (WhatsApp / 微信 / LinkedIn / Facebook) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="ChiYuk Tools" />
+  <meta property="og:title" content="ChiYuk Tools | 金融 · 经济 · 投资工具箱" />
+  <meta property="og:description" content="纯静态、零隐私泄露的中/西/英三语金融计算器集合：DCA定投、马德里房贷与税费、FIRE财务自由、西班牙IRPF税务、标普500历史回测与凯利仓位管理。" />
+  <meta property="og:url" content="https://tools.chiyuk.site/" />
+  <meta property="og:image" content="https://tools.chiyuk.site/og-cover.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+
+  <!-- Twitter / X Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="ChiYuk Tools | Finance & Investment Toolbox by Hao Li" />
+  <meta name="twitter:description" content="Free, privacy-first static tools for investing, Madrid mortgages, Spain IRPF taxes, FIRE & S&P 500 backtesting." />
+  <meta name="twitter:image" content="https://tools.chiyuk.site/og-cover.png" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+    .filter-active { background-color: #0f172a; color: #ffffff; border-color: #0f172a; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="app-header"></div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-grow w-full space-y-8">
+    <div id="app-nav"></div>
+
+    <!-- Hero 横幅区 -->
+    <section class="bg-slate-900 text-white rounded-3xl p-6 sm:p-10 relative overflow-hidden shadow-sm">
+      <div class="relative z-10 max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs text-slate-300 mb-4">
+          <span>🇪🇸 Madrid, Spain</span>
+          <span>·</span>
+          <span data-i18n="heroBadge">中文 / Español / English</span>
+        </div>
+        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight leading-tight" data-i18n="heroTitle">
+          理性投资与个人理财的数字实验室
+        </h1>
+        <p class="text-slate-300 text-sm sm:text-base mt-3 leading-relaxed" data-i18n="heroDesc">
+          由居住在西班牙马德里的 Hao Li 构建。所有工具均采用 100% 纯静态前端架构——你的资产、收入和交易参数全部保留在本地浏览器中，绝不上传服务器。
+        </p>
+        <div class="flex flex-wrap gap-3 mt-6 text-xs text-slate-300">
+          <span class="px-3 py-1.5 rounded-lg bg-white/10" data-i18n="featPrivacy">🔒 零服务器存储 · 本地隐私运算</span>
+          <span class="px-3 py-1.5 rounded-lg bg-white/10" data-i18n="featSpain">🏠 深度适配西班牙税制与马德里买房</span>
+          <span class="px-3 py-1.5 rounded-lg bg-white/10" data-i18n="featShare">🔗 URL 一键分享模拟方案</span>
+        </div>
+      </div>
+      <!-- 装饰性几何背景 -->
+      <div class="hidden md:block absolute -right-12 -bottom-12 w-72 h-72 rounded-full bg-emerald-500/10 blur-2xl"></div>
+      <div class="hidden md:block absolute right-16 -top-12 w-56 h-56 rounded-full bg-blue-500/10 blur-2xl"></div>
+    </section>
+
+    <!-- 工具分类筛选栏 -->
+    <section>
+      <div class="flex flex-wrap items-center justify-between gap-4 mb-5">
+        <h2 class="text-xl font-bold text-slate-900" data-i18n="toolsHeading">精选金融与投资工具 (6)</h2>
+        <div class="flex flex-wrap gap-2 text-xs sm:text-sm">
+          <button onclick="filterTools('all', this)" class="filter-btn filter-active px-3 py-1.5 rounded-full border border-slate-300 transition" data-i18n="catAll">全部</button>
+          <button onclick="filterTools('invest', this)" class="filter-btn px-3 py-1.5 rounded-full border border-slate-300 bg-white text-slate-700 hover:border-slate-400 transition" data-i18n="catInvest">投资与回测</button>
+          <button onclick="filterTools('spain', this)" class="filter-btn px-3 py-1.5 rounded-full border border-slate-300 bg-white text-slate-700 hover:border-slate-400 transition" data-i18n="catSpain">🇪🇸 西班牙专享</button>
+          <button onclick="filterTools('risk', this)" class="filter-btn px-3 py-1.5 rounded-full border border-slate-300 bg-white text-slate-700 hover:border-slate-400 transition" data-i18n="catRisk">理财与风控</button>
+        </div>
+      </div>
+
+      <!-- 6 大工具卡片网格 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- 1. DCA -->
+        <a href="dca.html" data-cat="invest" class="tool-card group bg-white rounded-2xl border border-slate-200 p-6 hover:border-slate-900 hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-emerald-50 text-2xl flex items-center justify-center">📈</span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600" data-i18n="tagCompound">复利模拟</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition" data-i18n="cardDcaTitle">DCA 定投模拟器</h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed" data-i18n="cardDcaDesc">测算长期定期定额投资的复利增长曲线，支持通胀调整后的真实购买力对比与情景预设。</p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 text-sm font-semibold text-slate-900 flex items-center justify-between">
+            <span data-i18n="openTool">打开工具</span>
+            <span class="group-hover:translate-x-1 transition">→</span>
+          </div>
+        </a>
+
+        <!-- 2. Madrid Mortgage -->
+        <a href="hipoteca.html" data-cat="spain risk" class="tool-card group bg-white rounded-2xl border border-slate-200 p-6 hover:border-slate-900 hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-amber-50 text-2xl flex items-center justify-center">🏠</span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-100 text-amber-800" data-i18n="tagMadrid">🇪🇸 马德里本地</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition" data-i18n="cardMortTitle">马德里买房税费与房贷</h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed" data-i18n="cardMortDesc">精确计算马德里 ITP (4%-6%) 与新房 IVA+AJD、首付现金总额、Euríbor 月供及提前还款省息。</p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 text-sm font-semibold text-slate-900 flex items-center justify-between">
+            <span data-i18n="openTool">打开工具</span>
+            <span class="group-hover:translate-x-1 transition">→</span>
+          </div>
+        </a>
+
+        <!-- 3. FIRE -->
+        <a href="fire.html" data-cat="risk" class="tool-card group bg-white rounded-2xl border border-slate-200 p-6 hover:border-slate-900 hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-rose-50 text-2xl flex items-center justify-center">🔥</span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600" data-i18n="tagFire">财务自由</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition" data-i18n="cardFireTitle">FIRE & Coast FIRE 计算器</h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed" data-i18n="cardFireDesc">基于 4% 安全提取率测算自由目标总额、达成年龄，以及停止追加储蓄后的 Coast 滑行路径。</p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 text-sm font-semibold text-slate-900 flex items-center justify-between">
+            <span data-i18n="openTool">打开工具</span>
+            <span class="group-hover:translate-x-1 transition">→</span>
+          </div>
+        </a>
+
+        <!-- 4. Spain IRPF -->
+        <a href="irpf.html" data-cat="spain invest" class="tool-card group bg-white rounded-2xl border border-slate-200 p-6 hover:border-slate-900 hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-blue-50 text-2xl flex items-center justify-center">💶</span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-amber-100 text-amber-800" data-i18n="tagSpainTax">🇪🇸 西班牙税法</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition" data-i18n="cardTaxTitle">西班牙 IRPF 储蓄税 & 基金对比</h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed" data-i18n="cardTaxDesc">拆解 19%-30% 五级资本利得税，并量化对比西班牙指数基金 Traspaso 免税转换与 ETF 的长期复利差。</p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 text-sm font-semibold text-slate-900 flex items-center justify-between">
+            <span data-i18n="openTool">打开工具</span>
+            <span class="group-hover:translate-x-1 transition">→</span>
+          </div>
+        </a>
+
+        <!-- 5. S&P 500 Backtest -->
+        <a href="backtest.html" data-cat="invest" class="tool-card group bg-white rounded-2xl border border-slate-200 p-6 hover:border-slate-900 hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-indigo-50 text-2xl flex items-center justify-center">📊</span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600" data-i18n="tagHistory">1980–2025</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition" data-i18n="cardBtTitle">标普500 真实历史回测器</h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed" data-i18n="cardBtDesc">用 1980–2025 真实年度全收益回测 2000 泡沫与 2008 危机，对比纯股与股债平衡组合的年化及回撤。</p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 text-sm font-semibold text-slate-900 flex items-center justify-between">
+            <span data-i18n="openTool">打开工具</span>
+            <span class="group-hover:translate-x-1 transition">→</span>
+          </div>
+        </a>
+
+        <!-- 6. Kelly & Position Sizing -->
+        <a href="kelly.html" data-cat="risk invest" class="tool-card group bg-white rounded-2xl border border-slate-200 p-6 hover:border-slate-900 hover:shadow-md transition flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-11 h-11 rounded-xl bg-slate-100 text-2xl flex items-center justify-center">⚖️</span>
+              <span class="text-xs font-medium px-2.5 py-1 rounded-full bg-slate-100 text-slate-600" data-i18n="tagRisk">交易风控</span>
+            </div>
+            <h3 class="text-lg font-bold text-slate-900 group-hover:text-blue-700 transition" data-i18n="cardKellyTitle">仓位管理与凯利公式</h3>
+            <p class="text-sm text-slate-500 mt-2 leading-relaxed" data-i18n="cardKellyDesc">依据止损距离反推单笔最大可买股数，并通过凯利公式与对数增长曲线避免过度加仓风险。</p>
+          </div>
+          <div class="mt-5 pt-4 border-t border-slate-100 text-sm font-semibold text-slate-900 flex items-center justify-between">
+            <span data-i18n="openTool">打开工具</span>
+            <span class="group-hover:translate-x-1 transition">→</span>
+          </div>
+        </a>
+      </div>
+    </section>
+
+    <!-- 关于作者与项目说明 -->
+    <section class="bg-white rounded-2xl border border-slate-200 p-6 sm:p-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+      <div class="space-y-2 max-w-2xl">
+        <h2 class="text-lg font-bold text-slate-900" data-i18n="aboutTitle">关于 ChiYuk Tools 与作者 Hao Li</h2>
+        <p class="text-sm text-slate-600 leading-relaxed" data-i18n="aboutDesc">
+          你好，我是居住在西班牙马德里的 Hao Li。创建 ChiYuk Tools 的初衷，是希望打造一套无广告、无需注册、尊重个人财务隐私且真正贴合欧洲/西班牙本地投资现实的轻量工具。欢迎把好用的模拟器链接直接分享给身边的朋友。
+        </p>
+      </div>
+      <div class="shrink-0 bg-slate-50 border border-slate-200 rounded-xl px-5 py-4 text-xs text-slate-600 space-y-1">
+        <div class="font-bold text-slate-900 text-sm">Hao Li</div>
+        <div data-i18n="aboutLoc">📍 Madrid, España</div>
+        <div data-i18n="aboutStack">⚡ Pure HTML · Tailwind · Chart.js</div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="js/common.js"></script>
+  <script>
+    const hubI18n = {
+      zh: {
+        heroBadge: "中文 / Español / English 三语支持",
+        heroTitle: "理性投资与个人理财的数字实验室",
+        heroDesc: "由居住在西班牙马德里的 Hao Li 构建。所有工具均采用 100% 纯静态前端架构——你的资产、收入和交易参数全部保留在本地浏览器中，绝不上传服务器。",
+        featPrivacy: "🔒 零服务器存储 · 本地隐私运算",
+        featSpain: "🏠 深度适配西班牙税制与马德里买房",
+        featShare: "🔗 URL 一键分享模拟方案",
+        toolsHeading: "精选金融与投资工具 (6)",
+        catAll: "全部",
+        catInvest: "投资与回测",
+        catSpain: "🇪🇸 西班牙专享",
+        catRisk: "理财与风控",
+        tagCompound: "复利模拟",
+        cardDcaTitle: "DCA 定投模拟器",
+        cardDcaDesc: "测算长期定期定额投资的复利增长曲线，支持通胀调整后的真实购买力对比与情景预设。",
+        tagMadrid: "🇪🇸 马德里本地",
+        cardMortTitle: "马德里买房税费与房贷",
+        cardMortDesc: "精确计算马德里 ITP (4%-6%) 与新房 IVA+AJD、首付现金总额、Euríbor 月供及提前还款省息。",
+        tagFire: "财务自由",
+        cardFireTitle: "FIRE & Coast FIRE 计算器",
+        cardFireDesc: "基于 4% 安全提取率测算自由目标总额、达成年龄，以及停止追加储蓄后的 Coast 滑行路径。",
+        tagSpainTax: "🇪🇸 西班牙税法",
+        cardTaxTitle: "西班牙 IRPF 储蓄税 & 基金对比",
+        cardTaxDesc: "拆解 19%-30% 五级资本利得税，并量化对比西班牙指数基金 Traspaso 免税转换与 ETF 的长期复利差。",
+        tagHistory: "1980–2025",
+        cardBtTitle: "标普500 真实历史回测器",
+        cardBtDesc: "用 1980–2025 真实年度全收益回测 2000 泡沫与 2008 危机，对比纯股与股债平衡组合的年化及回撤。",
+        tagRisk: "交易风控",
+        cardKellyTitle: "仓位管理与凯利公式",
+        cardKellyDesc: "依据止损距离反推单笔最大可买股数，并通过凯利公式与对数增长曲线避免过度加仓风险。",
+        openTool: "打开工具",
+        aboutTitle: "关于 ChiYuk Tools 与作者 Hao Li",
+        aboutDesc: "你好，我是居住在西班牙马德里的 Hao Li。创建 ChiYuk Tools 的初衷，是希望打造一套无广告、无需注册、尊重个人财务隐私且真正贴合欧洲/西班牙本地投资现实的轻量工具。欢迎把好用的模拟器链接直接分享给身边的朋友。",
+        aboutLoc: "📍 Madrid, España",
+        aboutStack: "⚡ 纯静态 HTML · Tailwind · Chart.js"
+      },
+      es: {
+        heroBadge: "Disponible en 中文 / Español / English",
+        heroTitle: "Tu laboratorio digital de finanzas personales e inversión",
+        heroDesc: "Creado por Hao Li en Madrid, España. Todas las calculadoras funcionan bajo arquitectura 100% estática en tu navegador: tus datos financieros jamás salen de tu dispositivo.",
+        featPrivacy: "🔒 Cero servidores · Privacidad local",
+        featSpain: "🏠 Adaptado a fiscalidad española e ITP Madrid",
+        featShare: "🔗 Enlaces compartibles al instante",
+        toolsHeading: "Herramientas disponibles (6)",
+        catAll: "Todas",
+        catInvest: "Inversión y Backtest",
+        catSpain: "🇪🇸 Especial España",
+        catRisk: "Planificación y Riesgo",
+        tagCompound: "Interés Compuesto",
+        cardDcaTitle: "Simulador DCA",
+        cardDcaDesc: "Proyecta el crecimiento de aportaciones periódicas a largo plazo descontando el efecto de la inflación.",
+        tagMadrid: "🇪🇸 Madrid",
+        cardMortTitle: "Hipoteca y Gastos en Madrid",
+        cardMortDesc: "Calcula ITP (4%-6%) o IVA+AJD, ahorros necesarios para la entrada, cuota Euríbor y ahorro por amortización.",
+        tagFire: "Retiro Anticipado",
+        cardFireTitle: "Calculadora FIRE y Coast FIRE",
+        cardFireDesc: "Calcula tu cifra de independencia financiera con la regla del 4%, edad estimada de retiro y umbral Coast FIRE.",
+        tagSpainTax: "🇪🇸 Fiscalidad ES",
+        cardTaxTitle: "IRPF del Ahorro y Fondos vs ETFs",
+        cardTaxDesc: "Desglosa los tramos del 19%-30% en España y compara el poder fiscal del traspaso de fondos frente a ETFs.",
+        tagHistory: "1980–2025",
+        cardBtTitle: "Backtest Histórico S&P 500",
+        cardBtDesc: "Pon a prueba tus carteras en crisis reales (2000, 2008, 2022) con datos de retorno total con dividendos.",
+        tagRisk: "Trading y Riesgo",
+        cardKellyTitle: "Gestión de Posición y Kelly",
+        cardKellyDesc: "Calcula el número exacto de acciones según tu stop-loss y visualiza la curva óptima del criterio de Kelly.",
+        openTool: "Abrir herramienta",
+        aboutTitle: "Sobre ChiYuk Tools y Hao Li",
+        aboutDesc: "Hola, soy Hao Li y vivo en Madrid. ChiYuk Tools nace con la idea de ofrecer herramientas financieras rápidas, sin anuncios, sin registros y pensadas tanto para inversores globales como residentes en España.",
+        aboutLoc: "📍 Madrid, España",
+        aboutStack: "⚡ HTML Estático · Tailwind · Chart.js"
+      },
+      en: {
+        heroBadge: "Trilingual: 中文 / Español / English",
+        heroTitle: "A Minimalist Lab for Rational Investing & Personal Finance",
+        heroDesc: "Built by Hao Li in Madrid, Spain. Every calculator runs 100% client-side in your browser—zero accounts, zero tracking, and zero financial data uploaded to any server.",
+        featPrivacy: "🔒 Zero Server Storage · Local Privacy",
+        featSpain: "🏠 Built for Spain Taxes & Madrid Housing",
+        featShare: "🔗 Shareable URL Simulations",
+        toolsHeading: "Financial & Investment Tools (6)",
+        catAll: "All",
+        catInvest: "Investing & Backtest",
+        catSpain: "🇪🇸 Spain Local",
+        catRisk: "Planning & Risk",
+        tagCompound: "Compounding",
+        cardDcaTitle: "DCA & Compound Simulator",
+        cardDcaDesc: "Model long-term monthly contributions with inflation-adjusted purchasing power and quick scenario presets.",
+        tagMadrid: "🇪🇸 Madrid Local",
+        cardMortTitle: "Madrid Mortgage & Taxes",
+        cardMortDesc: "Compute Madrid ITP (4%-6%) or IVA+AJD, total upfront cash required, Euríbor payments, and early payoff savings.",
+        tagFire: "Financial Freedom",
+        cardFireTitle: "FIRE & Coast FIRE Calculator",
+        cardFireDesc: "Find your 4%-rule FIRE number, projected retirement age, and whether your portfolio has reached Coast FIRE.",
+        tagSpainTax: "🇪🇸 Spain Tax Law",
+        cardTaxTitle: "Spain IRPF Tax & Funds vs ETFs",
+        cardTaxDesc: "Break down 19%–30% Spanish capital gains brackets and quantify tax-deferred mutual fund Traspasos vs ETFs.",
+        tagHistory: "1980–2025",
+        cardBtTitle: "S&P 500 Historical Backtest",
+        cardBtDesc: "Stress-test lump sums, DCA, and stock/bond mixes against real S&P 500 total returns across major market crashes.",
+        tagRisk: "Risk Management",
+        cardKellyTitle: "Position Sizing & Kelly Criterion",
+        cardKellyDesc: "Size trades strictly by stop-loss risk and visualize the Kelly geometric growth curve to prevent over-betting.",
+        openTool: "Launch tool",
+        aboutTitle: "About ChiYuk Tools & Hao Li",
+        aboutDesc: "Hi, I'm Hao Li, based in Madrid, Spain. I created ChiYuk Tools to provide fast, ad-free, privacy-respecting financial calculators tailored for both global index investors and residents navigating Spanish housing and taxes.",
+        aboutLoc: "📍 Madrid, Spain",
+        aboutStack: "⚡ Static HTML · Tailwind · Chart.js"
+      }
+    };
+
+    function filterTools(cat, btnEl) {
+      document.querySelectorAll('.filter-btn').forEach(b => {
+        b.classList.remove('filter-active');
+        b.classList.add('bg-white', 'text-slate-700');
+      });
+      if (btnEl) {
+        btnEl.classList.add('filter-active');
+        btnEl.classList.remove('bg-white', 'text-slate-700');
+      }
+
+      document.querySelectorAll('.tool-card').forEach(card => {
+        const cats = (card.getAttribute('data-cat') || '').split(' ');
+        if (cat === 'all' || cats.includes(cat)) {
+          card.classList.remove('hidden');
+        } else {
+          card.classList.add('hidden');
+        }
+      });
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.initChiYukPage({
+        activeNav: 'home',
+        pageI18n: hubI18n
+      });
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiYuk Tools | DCA 定投模拟器 · Hao Li</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="app-header"></div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-grow w-full">
+    <div id="app-nav"></div>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900" data-i18n="dcaTitle">定投 (DCA) 与复利增长模拟器</h1>
+          <p class="text-sm text-slate-500 mt-1" data-i18n="dcaDesc">测算长期定期定额投资的复利效应，支持扣除通胀后的真实购买力估算。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400" data-i18n="presetsLabel">快速预设:</span>
+          <button onclick="applyPreset(5000, 300, 4.5, 15, 2.5)" class="text-xs px-2.5 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition" data-i18n="presetConservative">稳健债券 4.5%</button>
+          <button onclick="applyPreset(10000, 500, 8.5, 20, 2.5)" class="text-xs px-2.5 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 transition" data-i18n="presetIndex">全球指数 8.5%</button>
+          <button onclick="applyPreset(10000, 800, 11, 25, 3)" class="text-xs px-2.5 py-1.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition" data-i18n="presetGrowth">积极成长 11%</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+        <div class="lg:col-span-4 space-y-5">
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelInitial">初始投入金额</label>
+            <input type="number" id="initialAmount" value="10000" min="0" step="500"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelMonthly">每月定投金额</label>
+            <input type="number" id="monthlyAmount" value="500" min="0" step="50"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelRate">预期年化收益率 (%)</label>
+              <span id="rateVal" class="font-bold text-blue-600">8.0%</span>
+            </div>
+            <input type="range" id="annualRate" value="8" min="0" max="20" step="0.5"
+              class="w-full accent-slate-900 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelYears">投资年限 (年)</label>
+              <span id="yearsVal" class="font-bold text-slate-900">20</span>
+            </div>
+            <input type="range" id="years" value="20" min="1" max="45" step="1"
+              class="w-full accent-slate-900 cursor-pointer" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelInflation">年均通胀率 (%)</label>
+              <span id="inflationVal" class="font-bold text-amber-600">2.5%</span>
+            </div>
+            <input type="range" id="inflationRate" value="2.5" min="0" max="10" step="0.5"
+              class="w-full accent-amber-600 cursor-pointer" />
+          </div>
+
+          <div class="pt-2">
+            <button onclick="copyShareLink()" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-lg transition flex items-center justify-center gap-2">
+              <span data-i18n="btnShare">🔗 复制当前模拟链接分享</span>
+            </button>
+            <p id="shareMsg" class="text-xs text-emerald-600 text-center mt-2 h-4"></p>
+          </div>
+        </div>
+
+        <div class="lg:col-span-8 flex flex-col justify-between">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+              <div class="text-xs text-slate-500" data-i18n="resFinal">名义期末总资产</div>
+              <div id="resTotal" class="text-lg sm:text-xl font-bold text-slate-900 mt-1">-</div>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-100">
+              <div class="text-xs text-slate-500" data-i18n="resPrincipal">累计投入本金</div>
+              <div id="resPrincipal" class="text-lg sm:text-xl font-bold text-slate-700 mt-1">-</div>
+            </div>
+            <div class="bg-emerald-50 p-3.5 rounded-xl border border-emerald-100">
+              <div class="text-xs text-emerald-700" data-i18n="resGain">复利总收益</div>
+              <div id="resGain" class="text-lg sm:text-xl font-bold text-emerald-700 mt-1">-</div>
+            </div>
+            <div class="bg-amber-50 p-3.5 rounded-xl border border-amber-100">
+              <div class="text-xs text-amber-800" data-i18n="resReal">通胀调整后购买力</div>
+              <div id="resReal" class="text-lg sm:text-xl font-bold text-amber-700 mt-1">-</div>
+            </div>
+          </div>
+
+          <div class="relative h-72 sm:h-80 w-full">
+            <canvas id="dcaChart"></canvas>
+          </div>
+
+          <p class="text-xs text-slate-400 mt-4 leading-relaxed" data-i18n="disclaimer">
+            * 所有计算均在您的浏览器本地实时完成，不会上传任何财务数据。结果仅供投资科普与规划参考，不构成任何投资或税务建议。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="js/common.js"></script>
+  <script>
+    const dcaI18n = {
+      zh: {
+        dcaTitle: "定投 (DCA) 与复利增长模拟器",
+        dcaDesc: "测算长期定期定额投资的复利效应，支持扣除通胀后的真实购买力估算。",
+        presetsLabel: "快速预设:",
+        presetConservative: "稳健债券 4.5%",
+        presetIndex: "全球指数 8.5%",
+        presetGrowth: "积极成长 11%",
+        labelInitial: "初始投入金额",
+        labelMonthly: "每月定投金额",
+        labelRate: "预期年化收益率 (%)",
+        labelYears: "投资年限 (年)",
+        labelInflation: "年均通胀率 (%)",
+        btnShare: "🔗 复制当前模拟链接分享",
+        copiedMsg: "链接已复制到剪贴板！",
+        resFinal: "名义期末总资产",
+        resPrincipal: "累计投入本金",
+        resGain: "复利总收益",
+        resReal: "通胀调整后购买力",
+        chartYear: "第 {n} 年",
+        chartPrincipal: "累计本金",
+        chartInterest: "复利收益",
+        chartReal: "实际购买力(扣通胀)",
+        disclaimer: "* 所有计算均在您的浏览器本地实时完成，不会上传任何财务数据。结果仅供投资科普与规划参考，不构成任何投资或税务建议。"
+      },
+      es: {
+        dcaTitle: "Simulador de Inversión Periódica (DCA) e Interés Compuesto",
+        dcaDesc: "Calcula el crecimiento a largo plazo de tus aportaciones mensuales y su poder adquisitivo real descontando la inflación.",
+        presetsLabel: "Ejemplos:",
+        presetConservative: "Renta Fija 4.5%",
+        presetIndex: "Indexados 8.5%",
+        presetGrowth: "Crecimiento 11%",
+        labelInitial: "Capital inicial",
+        labelMonthly: "Aportación mensual",
+        labelRate: "Rentabilidad anual esperada (%)",
+        labelYears: "Horizonte temporal (años)",
+        labelInflation: "Inflación anual estimada (%)",
+        btnShare: "🔗 Copiar enlace de esta simulación",
+        copiedMsg: "¡Enlace copiado al portapapeles!",
+        resFinal: "Valor final nominal",
+        resPrincipal: "Total aportado",
+        resGain: "Intereses generados",
+        resReal: "Valor real (sin inflación)",
+        chartYear: "Año {n}",
+        chartPrincipal: "Capital aportado",
+        chartInterest: "Beneficio compuesto",
+        chartReal: "Poder adquisitivo real",
+        disclaimer: "* Todos los cálculos se ejecutan localmente en tu navegador. Uso meramente informativo; no constituye asesoramiento financiero ni fiscal."
+      },
+      en: {
+        dcaTitle: "Dollar-Cost Averaging (DCA) & Compound Simulator",
+        dcaDesc: "Simulate long-term portfolio growth with monthly contributions and inflation-adjusted purchasing power.",
+        presetsLabel: "Presets:",
+        presetConservative: "Bonds 4.5%",
+        presetIndex: "Global Index 8.5%",
+        presetGrowth: "Growth 11%",
+        labelInitial: "Initial Investment",
+        labelMonthly: "Monthly Contribution",
+        labelRate: "Expected Annual Return (%)",
+        labelYears: "Investment Horizon (Years)",
+        labelInflation: "Annual Inflation Rate (%)",
+        btnShare: "🔗 Copy Shareable Link",
+        copiedMsg: "Link copied to clipboard!",
+        resFinal: "Nominal Final Value",
+        resPrincipal: "Total Principal",
+        resGain: "Total Compound Gain",
+        resReal: "Inflation-Adjusted Value",
+        chartYear: "Year {n}",
+        chartPrincipal: "Total Principal",
+        chartInterest: "Compound Gain",
+        chartReal: "Real Value (Adj. Inflation)",
+        disclaimer: "* All calculations run locally in your browser. Zero data is uploaded. For educational purposes only; not financial or tax advice."
+      }
+    };
+
+    let dcaChart = null;
+
+    function calculateAndRender() {
+      const initial = Math.max(0, parseFloat(document.getElementById('initialAmount').value) || 0);
+      const monthly = Math.max(0, parseFloat(document.getElementById('monthlyAmount').value) || 0);
+      const annualRate = (parseFloat(document.getElementById('annualRate').value) || 0) / 100;
+      const years = Math.max(1, parseInt(document.getElementById('years').value) || 1);
+      const inflationRate = (parseFloat(document.getElementById('inflationRate').value) || 0) / 100;
+
+      document.getElementById('rateVal').textContent = (annualRate * 100).toFixed(1) + '%';
+      document.getElementById('yearsVal').textContent = years;
+      document.getElementById('inflationVal').textContent = (inflationRate * 100).toFixed(1) + '%';
+
+      const monthlyRate = Math.pow(1 + annualRate, 1 / 12) - 1;
+      const labels = [];
+      const principalData = [];
+      const gainData = [];
+      const realData = [];
+
+      let balance = initial;
+      let totalPrincipal = initial;
+
+      for (let y = 1; y <= years; y++) {
+        for (let m = 1; m <= 12; m++) {
+          balance = (balance + monthly) * (1 + monthlyRate);
+          totalPrincipal += monthly;
+        }
+        const gain = Math.max(0, balance - totalPrincipal);
+        const realBalance = balance / Math.pow(1 + inflationRate, y);
+
+        labels.push(window.t('chartYear').replace('{n}', y));
+        principalData.push(Math.round(totalPrincipal));
+        gainData.push(Math.round(gain));
+        realData.push(Math.round(realBalance));
+      }
+
+      document.getElementById('resTotal').textContent = window.formatMoney(balance);
+      document.getElementById('resPrincipal').textContent = window.formatMoney(totalPrincipal);
+      document.getElementById('resGain').textContent = window.formatMoney(Math.max(0, balance - totalPrincipal));
+      document.getElementById('resReal').textContent = window.formatMoney(balance / Math.pow(1 + inflationRate, years));
+
+      renderChart(labels, principalData, gainData, realData);
+    }
+
+    function renderChart(labels, principalData, gainData, realData) {
+      const ctx = document.getElementById('dcaChart').getContext('2d');
+      if (dcaChart) dcaChart.destroy();
+
+      dcaChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: window.t('chartReal'),
+              data: realData,
+              type: 'line',
+              borderColor: '#d97706',
+              backgroundColor: '#d97706',
+              borderWidth: 2.5,
+              pointRadius: 2,
+              tension: 0.25,
+              order: 0
+            },
+            {
+              label: window.t('chartPrincipal'),
+              data: principalData,
+              backgroundColor: '#334155',
+              stack: 'Stack 0',
+              order: 1
+            },
+            {
+              label: window.t('chartInterest'),
+              data: gainData,
+              backgroundColor: '#10b981',
+              stack: 'Stack 0',
+              order: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+              stacked: true,
+              ticks: { callback: (value) => window.formatMoney(value) }
+            }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: { label: (ctx) => ctx.dataset.label + ': ' + window.formatMoney(ctx.raw) }
+            }
+          }
+        }
+      });
+    }
+
+    function applyPreset(init, mon, rate, yrs, inf) {
+      document.getElementById('initialAmount').value = init;
+      document.getElementById('monthlyAmount').value = mon;
+      document.getElementById('annualRate').value = rate;
+      document.getElementById('years').value = yrs;
+      document.getElementById('inflationRate').value = inf;
+      calculateAndRender();
+    }
+
+    function copyShareLink() {
+      const params = new URLSearchParams({
+        lang: window.ChiYuk.lang,
+        cur: window.ChiYuk.currency,
+        init: document.getElementById('initialAmount').value,
+        mon: document.getElementById('monthlyAmount').value,
+        rate: document.getElementById('annualRate').value,
+        yrs: document.getElementById('years').value,
+        inf: document.getElementById('inflationRate').value
+      });
+      const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+      navigator.clipboard.writeText(url).then(() => {
+        const msg = document.getElementById('shareMsg');
+        msg.textContent = window.t('copiedMsg');
+        setTimeout(() => msg.textContent = '', 3000);
+      });
+    }
+
+    ['initialAmount', 'monthlyAmount', 'annualRate', 'years', 'inflationRate'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calculateAndRender);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.initChiYukPage({
+        activeNav: 'dca',
+        pageI18n: dcaI18n,
+        onRender: calculateAndRender,
+        initFromParams: (params) => {
+          if (params.has('init')) document.getElementById('initialAmount').value = params.get('init');
+          if (params.has('mon')) document.getElementById('monthlyAmount').value = params.get('mon');
+          if (params.has('rate')) document.getElementById('annualRate').value = params.get('rate');
+          if (params.has('yrs')) document.getElementById('years').value = params.get('yrs');
+          if (params.has('inf')) document.getElementById('inflationRate').value = params.get('inf');
+        }
+      });
+    });
+  </script>
+</body>
+</html>

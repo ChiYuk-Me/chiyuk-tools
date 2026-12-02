@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChiYuk Tools | 马德里房贷与买房税费计算器 · Hao Li</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+    .tab-active { background-color: #0f172a; color: #ffffff; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-800 min-h-screen flex flex-col">
+
+  <div id="app-header"></div>
+
+  <main class="max-w-6xl mx-auto px-4 sm:px-6 py-8 flex-grow w-full">
+    <div id="app-nav"></div>
+
+    <section class="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-8">
+      <!-- 标题与预设 -->
+      <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+        <div>
+          <h1 class="text-2xl font-bold text-slate-900" data-i18n="mortTitle">马德里买房税费与房贷模拟器</h1>
+          <p class="text-sm text-slate-500 mt-1" data-i18n="mortDesc">精确测算马德里 ITP / IVA + AJD 税费、实际需准备现金、月供及提前还款节省利息。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs text-slate-400" data-i18n="presetsLabel">快速预设:</span>
+          <button onclick="applyMortPreset('used', 'habitual250', 240000, 80, 30, 'fixed', 2.8, 3.31, 0.7, 2000, 0)" class="text-xs px-2.5 py-1.5 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 transition" data-i18n="preset240">24万€ 刚需二手房</button>
+          <button onclick="applyMortPreset('used', 'general', 400000, 80, 30, 'fixed', 2.9, 3.31, 0.7, 2400, 3000)" class="text-xs px-2.5 py-1.5 rounded-md bg-blue-50 hover:bg-blue-100 text-blue-700 transition" data-i18n="preset400">40万€ 马德里改善</button>
+          <button onclick="applyMortPreset('new', 'general', 450000, 80, 30, 'variable', 2.9, 3.31, 0.65, 2800, 0)" class="text-xs px-2.5 py-1.5 rounded-md bg-emerald-50 hover:bg-emerald-100 text-emerald-700 transition" data-i18n="presetNew">45万€ 新房浮动</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 mt-6">
+        <!-- 左侧输入栏 -->
+        <div class="lg:col-span-4 space-y-4">
+          <!-- 房产类型切换 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5" data-i18n="labelPropType">房产类型 (Comunidad de Madrid)</label>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" id="typeUsedBtn" onclick="setPropType('used')" class="py-2 px-3 text-sm font-medium rounded-lg border transition" data-i18n="typeUsed">二手房 (ITP)</button>
+              <button type="button" id="typeNewBtn" onclick="setPropType('new')" class="py-2 px-3 text-sm font-medium rounded-lg border transition" data-i18n="typeNew">新房 (IVA+AJD)</button>
+            </div>
+          </div>
+
+          <!-- 马德里税务身份（仅二手房显示） -->
+          <div id="taxProfileBox">
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelTaxProfile">马德里购房税务条件</label>
+            <select id="taxProfile" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white focus:ring-2 focus:ring-slate-900 focus:outline-none">
+              <option value="general" data-i18n="taxGeneral">一般税率 (6%)</option>
+              <option value="habitual250" data-i18n="taxHabitual">常住房且房价 ≤ 25万€ (5.4%)</option>
+              <option value="familia" data-i18n="taxFamilia">大家庭常住房 Familia Numerosa (4%)</option>
+            </select>
+            <p id="taxNotice" class="text-xs text-amber-600 mt-1 hidden"></p>
+          </div>
+
+          <!-- 房价 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1" data-i18n="labelPrice">房产成交价</label>
+            <input type="number" id="propPrice" value="350000" min="20000" step="5000"
+              class="w-full px-3 py-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-slate-900 focus:outline-none" />
+          </div>
+
+          <!-- 贷款比例 -->
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelLtv">银行贷款比例 (Financiación)</label>
+              <span id="ltvVal" class="font-bold text-slate-900">80%</span>
+            </div>
+            <input type="range" id="ltv" value="80" min="10" max="100" step="5"
+              class="w-full accent-slate-900 cursor-pointer" />
+            <div class="flex justify-between text-xs text-slate-400 mt-0.5">
+              <span data-i18n="downHint">首付比例:</span>
+              <span id="downPctVal">20%</span>
+            </div>
+          </div>
+
+          <!-- 贷款年限 -->
+          <div>
+            <div class="flex justify-between text-sm font-medium text-slate-700 mb-1">
+              <label data-i18n="labelTerm">贷款年限 (年)</label>
+              <span id="termVal" class="font-bold text-slate-900">30</span>
+            </div>
+            <input type="range" id="termYears" value="30" min="5" max="40" step="1"
+              class="w-full accent-slate-900 cursor-pointer" />
+          </div>
+
+          <!-- 利率模式 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5" data-i18n="labelRateMode">房贷利率类型</label>
+            <div class="grid grid-cols-2 gap-2 mb-3">
+              <button type="button" id="rateFixedBtn" onclick="setRateMode('fixed')" class="py-1.5 px-3 text-xs sm:text-sm font-medium rounded-lg border transition" data-i18n="modeFixed">固定 (Fija)</button>
+              <button type="button" id="rateVarBtn" onclick="setRateMode('variable')" class="py-1.5 px-3 text-xs sm:text-sm font-medium rounded-lg border transition" data-i18n="modeVariable">浮动 (Euríbor)</button>
+            </div>
+
+            <div id="fixedRateBox">
+              <div class="flex justify-between text-xs font-medium text-slate-600 mb-1">
+                <label data-i18n="labelTin">年利率 TIN (%)</label>
+                <span id="fixedTinVal" class="font-bold text-blue-600">2.90%</span>
+              </div>
+              <input type="range" id="fixedTin" value="2.9" min="1" max="7" step="0.1"
+                class="w-full accent-slate-900 cursor-pointer" />
+            </div>
+
+            <div id="varRateBox" class="hidden grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1">Euríbor 12M (%)</label>
+                <input type="number" id="euribor" value="3.31" min="-1" max="8" step="0.05"
+                  class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1" data-i18n="labelSpread">银行加点 (%)</label>
+                <input type="number" id="spread" value="0.70" min="0" max="3" step="0.05"
+                  class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900" />
+              </div>
+            </div>
+          </div>
+
+          <!-- 杂费与提前还款 -->
+          <div class="grid grid-cols-2 gap-3 pt-1">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" data-i18n="labelClosing">公证/登记/评估等杂费</label>
+              <input type="number" id="closingFees" value="2200" min="0" step="100"
+                class="w-full px-2.5 py-1.5 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-900" />
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-emerald-700 mb-1" data-i18n="labelExtra">每年额外提前还款</label>
+              <input type="number" id="extraAnnual" value="0" min="0" step="500"
+                class="w-full px-2.5 py-1.5 text-sm border border-emerald-300 bg-emerald-50/40 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600" />
+            </div>
+          </div>
+
+          <button onclick="copyShareLink()" class="w-full py-2.5 px-4 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-lg transition flex items-center justify-center gap-2">
+            <span data-i18n="btnShare">🔗 复制当前房贷方案分享</span>
+          </button>
+          <p id="shareMsg" class="text-xs text-emerald-600 text-center h-4"></p>
+        </div>
+
+        <!-- 右侧结果区 -->
+        <div class="lg:col-span-8 flex flex-col">
+          <!-- 核心结果卡 -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            <div class="bg-slate-900 text-white p-3.5 rounded-xl">
+              <div class="text-xs text-slate-300" data-i18n="resMonthly">每月月供 (Cuota)</div>
+              <div id="resMonthly" class="text-lg sm:text-xl font-bold mt-1">-</div>
+              <div id="resTinBadge" class="text-[11px] text-slate-300 mt-0.5">TIN 2.90%</div>
+            </div>
+            <div class="bg-amber-50 p-3.5 rounded-xl border border-amber-200">
+              <div class="text-xs text-amber-800" data-i18n="resCash">共需准备现金</div>
+              <div id="resCash" class="text-lg sm:text-xl font-bold text-amber-900 mt-1">-</div>
+              <div id="resCashSub" class="text-[11px] text-amber-700 mt-0.5">-</div>
+            </div>
+            <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+              <div class="text-xs text-slate-500" data-i18n="resLoan">银行贷款总额</div>
+              <div id="resLoan" class="text-lg sm:text-xl font-bold text-slate-800 mt-1">-</div>
+              <div id="resTaxSub" class="text-[11px] text-slate-500 mt-0.5">-</div>
+            </div>
+            <div class="bg-rose-50 p-3.5 rounded-xl border border-rose-100">
+              <div class="text-xs text-rose-700" data-i18n="resInterest">贷款总利息</div>
+              <div id="resInterest" class="text-lg sm:text-xl font-bold text-rose-700 mt-1">-</div>
+              <div id="resSaved" class="text-[11px] text-emerald-700 font-medium mt-0.5"></div>
+            </div>
+          </div>
+
+          <!-- 现金流构成明细条 -->
+          <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 mb-5">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 mb-2">
+              <span class="font-semibold text-slate-800" data-i18n="cashBreakdownTitle">前期准备现金明细 (Entrada + Impuestos + Gastos):</span>
+              <span id="cashFormulaText" class="font-mono text-slate-700">-</span>
+            </div>
+            <div class="w-full h-3 rounded-full overflow-hidden flex bg-slate-200">
+              <div id="barDown" class="bg-slate-800 transition-all" style="width: 70%"></div>
+              <div id="barTax" class="bg-amber-500 transition-all" style="width: 25%"></div>
+              <div id="barFees" class="bg-blue-500 transition-all" style="width: 5%"></div>
+            </div>
+            <div class="flex flex-wrap gap-4 mt-2 text-xs text-slate-500">
+              <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-slate-800 inline-block"></i> <span data-i18n="legendDown">首付</span>: <strong id="legDownVal" class="text-slate-700">-</strong></span>
+              <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-amber-500 inline-block"></i> <span data-i18n="legendTax">买房税费</span>: <strong id="legTaxVal" class="text-slate-700">-</strong></span>
+              <span class="flex items-center gap-1.5"><i class="w-2.5 h-2.5 rounded-sm bg-blue-500 inline-block"></i> <span data-i18n="legendFees">公证登记评估等</span>: <strong id="legFeesVal" class="text-slate-700">-</strong></span>
+            </div>
+          </div>
+
+          <!-- 图表区 -->
+          <div class="relative h-64 sm:h-72 w-full mb-5">
+            <canvas id="mortChart"></canvas>
+          </div>
+
+          <!-- 年度还款计划表（可折叠） -->
+          <div class="border border-slate-200 rounded-xl overflow-hidden">
+            <button type="button" onclick="toggleSchedule()" class="w-full px-4 py-2.5 bg-slate-50 hover:bg-slate-100 text-left text-sm font-medium text-slate-700 flex justify-between items-center transition">
+              <span data-i18n="toggleTable">📋 查看年度还款明细表 (Tabla de amortización anual)</span>
+              <span id="tableArrow">▼</span>
+            </button>
+            <div id="scheduleWrapper" class="hidden max-h-64 overflow-y-auto">
+              <table class="w-full text-xs sm:text-sm text-left">
+                <thead class="bg-slate-100 text-slate-600 sticky top-0">
+                  <tr>
+                    <th class="px-3 py-2" data-i18n="colYear">年份</th>
+                    <th class="px-3 py-2" data-i18n="colPrincipal">当年偿还本金</th>
+                    <th class="px-3 py-2" data-i18n="colInterest">当年支付利息</th>
+                    <th class="px-3 py-2" data-i18n="colBalance">年末剩余本金</th>
+                  </tr>
+                </thead>
+                <tbody id="scheduleBody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <p class="text-xs text-slate-400 mt-4 leading-relaxed" data-i18n="mortDisclaimer">
+            * 依据西班牙现行法律，按揭贷款相关的公证、登记及 AJD 印花税由银行承担，买方仅需承担房屋评估费 (Tasación) 及房屋买卖过户的税费与公证登记费。本计算器采用法国等额本息法 (Sistema Francés)，结果仅供参考。
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="app-footer"></div>
+
+  <script src="js/common.js"></script>
+  <script>
+    const mortI18n = {
+      zh: {
+        mortTitle: "马德里买房税费与房贷模拟器",
+        mortDesc: "精确测算马德里 ITP / IVA + AJD 税费、实际需准备现金、月供及提前还款节省利息。",
+        presetsLabel: "快速预设:",
+        preset240: "24万€ 刚需二手房",
+        preset400: "40万€ 马德里改善",
+        presetNew: "45万€ 新房浮动",
+        labelPropType: "房产类型 (马德里大区)",
+        typeUsed: "二手房 (ITP)",
+        typeNew: "新房 (IVA+AJD)",
+        labelTaxProfile: "马德里购房税务条件",
+        taxGeneral: "一般税率 (6%)",
+        taxHabitual: "常住房且房价 ≤ 25万€ (5.4%)",
+        taxFamilia: "大家庭常住房 (4%)",
+        over250Warn: "房价超过 250,000€，无法适用 5.4% 优惠，已按 6% 计算。",
+        labelPrice: "房产成交价",
+        labelLtv: "银行贷款比例 (Financiación)",
+        downHint: "首付比例:",
+        labelTerm: "贷款年限 (年)",
+        labelRateMode: "房贷利率类型",
+        modeFixed: "固定 (Fija)",
+        modeVariable: "浮动 (Euríbor)",
+        labelTin: "年利率 TIN (%)",
+        labelSpread: "银行加点 (%)",
+        labelClosing: "公证/登记/评估等杂费",
+        labelExtra: "每年额外提前还款",
+        btnShare: "🔗 复制当前房贷方案分享",
+        copiedMsg: "房贷方案链接已复制！",
+        resMonthly: "每月月供 (Cuota)",
+        resCash: "共需准备现金",
+        resLoan: "银行贷款总额",
+        resInterest: "贷款总利息",
+        savedText: "提前 {y} 年还清 · 省息 {amt}",
+        cashBreakdownTitle: "前期需备现金构成 (首付 + 税费 + 杂费):",
+        legendDown: "首付",
+        legendTax: "买房税费",
+        legendFees: "公证登记评估等",
+        toggleTable: "📋 查看年度还款明细表 (Sistema Francés)",
+        colYear: "年份",
+        colPrincipal: "当年还本",
+        colInterest: "当年付息",
+        colBalance: "年末剩余贷款",
+        chartYear: "第 {n} 年",
+        chartPrincipal: "年度还本",
+        chartInterest: "年度付息",
+        chartBalance: "剩余贷款 (基准)",
+        chartBalanceExtra: "剩余贷款 (含提前还)",
+        mortDisclaimer: "* 依据西班牙现行法律，按揭合同相关的公证、登记及 AJD 印花税由银行承担，买方主要承担评估费 (Tasación) 及房屋买卖过户税费与公证登记费。本工具采用法国等额本息法，仅供参考。"
+      },
+      es: {
+        mortTitle: "Simulador de Hipoteca e Impuestos en Madrid",
+        mortDesc: "Calcula ITP / IVA + AJD en la Comunidad de Madrid, el dinero inicial necesario, tu cuota mensual y el ahorro por amortización anticipada.",
+        presetsLabel: "Ejemplos:",
+        preset240: "240k€ 2ª mano habitual",
+        preset400: "400k€ Estándar Madrid",
+        presetNew: "450k€ Obra nueva",
+        labelPropType: "Tipo de vivienda (Madrid)",
+        typeUsed: "Segunda mano (ITP)",
+        typeNew: "Obra nueva (IVA+AJD)",
+        labelTaxProfile: "Perfil fiscal en Madrid",
+        taxGeneral: "Tipo general (6%)",
+        taxHabitual: "Vivienda habitual ≤ 250.000€ (5,4%)",
+        taxFamilia: "Familia numerosa habitual (4%)",
+        over250Warn: "El precio supera 250.000€; se aplica el tipo general del 6%.",
+        labelPrice: "Precio de la vivienda",
+        labelLtv: "Porcentaje de financiación",
+        downHint: "Entrada (Ahorro):",
+        labelTerm: "Plazo (años)",
+        labelRateMode: "Tipo de hipoteca",
+        modeFixed: "Fija",
+        modeVariable: "Variable (Euríbor)",
+        labelTin: "Interés anual TIN (%)",
+        labelSpread: "Diferencial (%)",
+        labelClosing: "Notaría, registro, gestoría y tasación",
+        labelExtra: "Amortización extra anual",
+        btnShare: "🔗 Copiar enlace de esta hipoteca",
+        copiedMsg: "¡Enlace copiado al portapapeles!",
+        resMonthly: "Cuota mensual",
+        resCash: "Ahorros necesarios",
+        resLoan: "Importe hipoteca",
+        resInterest: "Total intereses",
+        savedText: "Acortas {y} años · Ahorras {amt}",
+        cashBreakdownTitle: "Desglose de ahorros iniciales (Entrada + Impuestos + Gastos):",
+        legendDown: "Entrada",
+        legendTax: "Impuestos",
+        legendFees: "Notaría/Reg./Tasación",
+        toggleTable: "📋 Ver tabla de amortización anual (Sistema Francés)",
+        colYear: "Año",
+        colPrincipal: "Capital amortizado",
+        colInterest: "Intereses",
+        colBalance: "Capital pendiente",
+        chartYear: "Año {n}",
+        chartPrincipal: "Capital anual",
+        chartInterest: "Intereses anuales",
+        chartBalance: "Deuda pendiente (base)",
+        chartBalanceExtra: "Deuda pendiente (con amortización)",
+        mortDisclaimer: "* Según la Ley Hipotecaria vigente en España, el banco asume los gastos de notaría, registro y AJD del préstamo; el comprador asume la tasación y los impuestos/gastos de compraventa. Cálculo bajo sistema francés orientativo."
+      },
+      en: {
+        mortTitle: "Madrid Property Tax & Mortgage Simulator",
+        mortDesc: "Calculate Madrid ITP / IVA + AJD taxes, total upfront cash needed, monthly payments, and early repayment interest savings.",
+        presetsLabel: "Presets:",
+        preset240: "€240k First Home",
+        preset400: "€400k Madrid Resale",
+        presetNew: "€450k New Build",
+        labelPropType: "Property Type (Madrid)",
+        typeUsed: "Resale (ITP)",
+        typeNew: "New Build (IVA+AJD)",
+        labelTaxProfile: "Madrid Buyer Tax Profile",
+        taxGeneral: "General Rate (6%)",
+        taxHabitual: "Primary Home ≤ €250k (5.4%)",
+        taxFamilia: "Large Family Primary Home (4%)",
+        over250Warn: "Price exceeds €250,000; standard 6% rate applied.",
+        labelPrice: "Property Purchase Price",
+        labelLtv: "Mortgage Financing (LTV)",
+        downHint: "Down payment:",
+        labelTerm: "Mortgage Term (Years)",
+        labelRateMode: "Interest Rate Type",
+        modeFixed: "Fixed Rate",
+        modeVariable: "Variable (Euríbor)",
+        labelTin: "Annual Interest TIN (%)",
+        labelSpread: "Bank Spread (%)",
+        labelClosing: "Notary, Registry & Valuation",
+        labelExtra: "Extra Annual Repayment",
+        btnShare: "🔗 Copy Shareable Mortgage Link",
+        copiedMsg: "Mortgage link copied!",
+        resMonthly: "Monthly Payment",
+        resCash: "Total Cash Needed",
+        resLoan: "Mortgage Loan",
+        resInterest: "Total Interest Paid",
+        savedText: "Cut {y} yrs · Save {amt}",
+        cashBreakdownTitle: "Upfront Cash Breakdown (Down Payment + Taxes + Fees):",
+        legendDown: "Down Payment",
+        legendTax: "Property Taxes",
+        legendFees: "Notary & Fees",
+        toggleTable: "📋 View Annual Amortization Schedule",
+        colYear: "Year",
+        colPrincipal: "Principal Paid",
+        colInterest: "Interest Paid",
+        colBalance: "Remaining Balance",
+        chartYear: "Year {n}",
+        chartPrincipal: "Annual Principal",
+        chartInterest: "Annual Interest",
+        chartBalance: "Remaining Debt (Base)",
+        chartBalanceExtra: "Remaining Debt (With Extra)",
+        mortDisclaimer: "* Under Spanish mortgage law, the bank pays mortgage deed notary/registry/AJD; buyer covers valuation and purchase deed taxes/fees. Uses standard French amortization; for informational use only."
+      }
+    };
+
+    let propType = 'used';
+    let rateMode = 'fixed';
+    let mortChart = null;
+
+    function setPropType(type) {
+      propType = type;
+      const usedBtn = document.getElementById('typeUsedBtn');
+      const newBtn = document.getElementById('typeNewBtn');
+      const taxBox = document.getElementById('taxProfileBox');
+
+      if (type === 'used') {
+        usedBtn.className = "py-2 px-3 text-sm font-medium rounded-lg border border-slate-900 bg-slate-900 text-white transition";
+        newBtn.className = "py-2 px-3 text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition";
+        taxBox.classList.remove('hidden');
+      } else {
+        newBtn.className = "py-2 px-3 text-sm font-medium rounded-lg border border-slate-900 bg-slate-900 text-white transition";
+        usedBtn.className = "py-2 px-3 text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition";
+        taxBox.classList.add('hidden');
+      }
+      calculateMortgage();
+    }
+
+    function setRateMode(mode) {
+      rateMode = mode;
+      const fBtn = document.getElementById('rateFixedBtn');
+      const vBtn = document.getElementById('rateVarBtn');
+      const fBox = document.getElementById('fixedRateBox');
+      const vBox = document.getElementById('varRateBox');
+
+      if (mode === 'fixed') {
+        fBtn.className = "py-1.5 px-3 text-xs sm:text-sm font-medium rounded-lg border border-slate-900 bg-slate-900 text-white transition";
+        vBtn.className = "py-1.5 px-3 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition";
+        fBox.classList.remove('hidden');
+        vBox.classList.add('hidden');
+      } else {
+        vBtn.className = "py-1.5 px-3 text-xs sm:text-sm font-medium rounded-lg border border-slate-900 bg-slate-900 text-white transition";
+        fBtn.className = "py-1.5 px-3 text-xs sm:text-sm font-medium rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 transition";
+        vBox.classList.remove('hidden');
+        fBox.classList.add('hidden');
+      }
+      calculateMortgage();
+    }
+
+    function toggleSchedule() {
+      const wrap = document.getElementById('scheduleWrapper');
+      const arrow = document.getElementById('tableArrow');
+      wrap.classList.toggle('hidden');
+      arrow.textContent = wrap.classList.contains('hidden') ? '▼' : '▲';
+    }
+
+    function simulateSchedule(loan, monthlyRate, totalMonths, monthlyPayment, extraAnnual) {
+      let balance = loan;
+      let totalInterest = 0;
+      let monthsElapsed = 0;
+      const yearly = [];
+
+      const totalYears = Math.ceil(totalMonths / 12);
+      for (let y = 1; y <= totalYears; y++) {
+        let yrPrincipal = 0;
+        let yrInterest = 0;
+        for (let m = 1; m <= 12; m++) {
+          if (balance <= 0.01) break;
+          monthsElapsed++;
+          const interest = balance * monthlyRate;
+          let principal = monthlyPayment - interest;
+          if (principal > balance) principal = balance;
+          balance -= principal;
+          yrPrincipal += principal;
+          yrInterest += interest;
+          totalInterest += interest;
+
+          if (m === 12 && extraAnnual > 0 && balance > 0.01) {
+            const extra = Math.min(balance, extraAnnual);
+            balance -= extra;
+            yrPrincipal += extra;
+          }
+        }
+        yearly.push({
+          year: y,
+          principal: yrPrincipal,
+          interest: yrInterest,
+          balance: Math.max(0, balance)
+        });
+      }
+
+      return { yearly, totalInterest, monthsElapsed };
+    }
+
+    function calculateMortgage() {
+      const price = Math.max(0, parseFloat(document.getElementById('propPrice').value) || 0);
+      const ltv = parseFloat(document.getElementById('ltv').value) || 80;
+      const years = parseInt(document.getElementById('termYears').value) || 30;
+      const closingFees = Math.max(0, parseFloat(document.getElementById('closingFees').value) || 0);
+      const extraAnnual = Math.max(0, parseFloat(document.getElementById('extraAnnual').value) || 0);
+
+      document.getElementById('ltvVal').textContent = ltv + '%';
+      document.getElementById('downPctVal').textContent = (100 - ltv) + '%';
+      document.getElementById('termVal').textContent = years;
+
+      // 利率计算
+      let annualTin = 0;
+      if (rateMode === 'fixed') {
+        annualTin = parseFloat(document.getElementById('fixedTin').value) || 0;
+        document.getElementById('fixedTinVal').textContent = annualTin.toFixed(2) + '%';
+      } else {
+        const eur = parseFloat(document.getElementById('euribor').value) || 0;
+        const spr = parseFloat(document.getElementById('spread').value) || 0;
+        annualTin = Math.max(0, eur + spr);
+      }
+
+      // 马德里税费计算
+      let taxRate = 0.06;
+      let taxLabel = "";
+      const taxNotice = document.getElementById('taxNotice');
+      taxNotice.classList.add('hidden');
+
+      if (propType === 'used') {
+        const profile = document.getElementById('taxProfile').value;
+        if (profile === 'habitual250') {
+          if (price <= 250000) {
+            taxRate = 0.054;
+            taxLabel = "ITP 5.4%";
+          } else {
+            taxRate = 0.06;
+            taxLabel = "ITP 6.0%";
+            taxNotice.textContent = window.t('over250Warn');
+            taxNotice.classList.remove('hidden');
+          }
+        } else if (profile === 'familia') {
+          taxRate = 0.04;
+          taxLabel = "ITP 4.0%";
+        } else {
+          taxRate = 0.06;
+          taxLabel = "ITP 6.0%";
+        }
+      } else {
+        let ajd = 0.0075;
+        if (price <= 120000) ajd = 0.004;
+        else if (price <= 180000) ajd = 0.005;
+        taxRate = 0.10 + ajd;
+        taxLabel = `IVA 10% + AJD ${(ajd * 100).toFixed(2)}%`;
+      }
+
+      const taxes = price * taxRate;
+      const loan = price * (ltv / 100);
+      const downPayment = price - loan;
+      const totalCash = downPayment + taxes + closingFees;
+
+      // 月供计算 (法国等额本息法)
+      const monthlyRate = (annualTin / 100) / 12;
+      const totalMonths = years * 12;
+      let monthlyPayment = 0;
+      if (loan > 0) {
+        if (monthlyRate === 0) {
+          monthlyPayment = loan / totalMonths;
+        } else {
+          const factor = Math.pow(1 + monthlyRate, totalMonths);
+          monthlyPayment = loan * (monthlyRate * factor) / (factor - 1);
+        }
+      }
+
+      // 模拟基准 vs 提前还款
+      const baseSim = simulateSchedule(loan, monthlyRate, totalMonths, monthlyPayment, 0);
+      const activeSim = extraAnnual > 0
+        ? simulateSchedule(loan, monthlyRate, totalMonths, monthlyPayment, extraAnnual)
+        : baseSim;
+
+      // 更新卡片数据
+      document.getElementById('resMonthly').textContent = window.formatMoney(monthlyPayment, 0);
+      document.getElementById('resTinBadge').textContent = `TIN ${annualTin.toFixed(2)}%`;
+      document.getElementById('resCash').textContent = window.formatMoney(totalCash, 0);
+      document.getElementById('resCashSub').textContent = `${((totalCash / (price || 1)) * 100).toFixed(1)}% vs precio`;
+      document.getElementById('resLoan').textContent = window.formatMoney(loan, 0);
+      document.getElementById('resTaxSub').textContent = `${taxLabel}: ${window.formatMoney(taxes, 0)}`;
+      document.getElementById('resInterest').textContent = window.formatMoney(activeSim.totalInterest, 0);
+
+      const savedEl = document.getElementById('resSaved');
+      if (extraAnnual > 0 && baseSim.totalInterest > activeSim.totalInterest) {
+        const yrsSaved = ((baseSim.monthsElapsed - activeSim.monthsElapsed) / 12).toFixed(1);
+        const intSaved = window.formatMoney(baseSim.totalInterest - activeSim.totalInterest, 0);
+        savedEl.textContent = window.t('savedText').replace('{y}', yrsSaved).replace('{amt}', intSaved);
+      } else {
+        savedEl.textContent = '';
+      }
+
+      // 更新现金明细条
+      const safeTotal = totalCash || 1;
+      document.getElementById('barDown').style.width = `${(downPayment / safeTotal) * 100}%`;
+      document.getElementById('barTax').style.width = `${(taxes / safeTotal) * 100}%`;
+      document.getElementById('barFees').style.width = `${(closingFees / safeTotal) * 100}%`;
+
+      document.getElementById('legDownVal').textContent = window.formatMoney(downPayment, 0);
+      document.getElementById('legTaxVal').textContent = window.formatMoney(taxes, 0);
+      document.getElementById('legFeesVal').textContent = window.formatMoney(closingFees, 0);
+      document.getElementById('cashFormulaText').textContent =
+        `${window.formatMoney(downPayment, 0)} + ${window.formatMoney(taxes, 0)} + ${window.formatMoney(closingFees, 0)}`;
+
+      // 更新图表与表格
+      renderMortChart(baseSim.yearly, activeSim.yearly, extraAnnual > 0);
+      renderScheduleTable(activeSim.yearly);
+    }
+
+    function renderMortChart(baseYearly, activeYearly, hasExtra) {
+      const ctx = document.getElementById('mortChart').getContext('2d');
+      if (mortChart) mortChart.destroy();
+
+      const labels = activeYearly.map(r => window.t('chartYear').replace('{n}', r.year));
+      const datasets = [
+        {
+          label: window.t('chartBalance'),
+          data: baseYearly.map(r => Math.round(r.balance)),
+          type: 'line',
+          borderColor: '#64748b',
+          borderDash: hasExtra ? [5, 5] : [],
+          borderWidth: 2,
+          pointRadius: 0,
+          yAxisID: 'y1',
+          order: 0
+        },
+        {
+          label: window.t('chartPrincipal'),
+          data: activeYearly.map(r => Math.round(r.principal)),
+          backgroundColor: '#0f172a',
+          stack: 'Stack 0',
+          yAxisID: 'y',
+          order: 2
+        },
+        {
+          label: window.t('chartInterest'),
+          data: activeYearly.map(r => Math.round(r.interest)),
+          backgroundColor: '#f43f5e',
+          stack: 'Stack 0',
+          yAxisID: 'y',
+          order: 3
+        }
+      ];
+
+      if (hasExtra) {
+        datasets.unshift({
+          label: window.t('chartBalanceExtra'),
+          data: activeYearly.map(r => Math.round(r.balance)),
+          type: 'line',
+          borderColor: '#10b981',
+          borderWidth: 2.5,
+          pointRadius: 0,
+          yAxisID: 'y1',
+          order: 0
+        });
+      }
+
+      mortChart = new Chart(ctx, {
+        type: 'bar',
+        data: { labels, datasets },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          scales: {
+            x: { stacked: true, grid: { display: false } },
+            y: {
+              stacked: true,
+              position: 'left',
+              ticks: { callback: v => window.formatMoney(v, 0) }
+            },
+            y1: {
+              position: 'right',
+              grid: { drawOnChartArea: false },
+              ticks: { callback: v => window.formatMoney(v, 0) }
+            }
+          },
+          plugins: {
+            tooltip: {
+              callbacks: { label: c => `${c.dataset.label}: ${window.formatMoney(c.raw, 0)}` }
+            }
+          }
+        }
+      });
+    }
+
+    function renderScheduleTable(yearly) {
+      const tbody = document.getElementById('scheduleBody');
+      tbody.innerHTML = yearly.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-2 font-medium text-slate-800">${r.year}</td>
+          <td class="px-3 py-2 text-slate-700">${window.formatMoney(r.principal, 0)}</td>
+          <td class="px-3 py-2 text-rose-600">${window.formatMoney(r.interest, 0)}</td>
+          <td class="px-3 py-2 font-mono text-slate-900">${window.formatMoney(r.balance, 0)}</td>
+        </tr>
+      `).join('');
+    }
+
+    function applyMortPreset(type, profile, price, ltv, term, rMode, fTin, eur, spr, fees, extra) {
+      document.getElementById('taxProfile').value = profile;
+      document.getElementById('propPrice').value = price;
+      document.getElementById('ltv').value = ltv;
+      document.getElementById('termYears').value = term;
+      document.getElementById('fixedTin').value = fTin;
+      document.getElementById('euribor').value = eur;
+      document.getElementById('spread').value = spr;
+      document.getElementById('closingFees').value = fees;
+      document.getElementById('extraAnnual').value = extra;
+      setPropType(type);
+      setRateMode(rMode);
+    }
+
+    function copyShareLink() {
+      const params = new URLSearchParams({
+        lang: window.ChiYuk.lang,
+        cur: window.ChiYuk.currency,
+        pt: propType,
+        tp: document.getElementById('taxProfile').value,
+        pr: document.getElementById('propPrice').value,
+        ltv: document.getElementById('ltv').value,
+        yr: document.getElementById('termYears').value,
+        rm: rateMode,
+        tin: document.getElementById('fixedTin').value,
+        eur: document.getElementById('euribor').value,
+        spr: document.getElementById('spread').value,
+        fee: document.getElementById('closingFees').value,
+        ext: document.getElementById('extraAnnual').value
+      });
+      const url = `${window.location.origin}${window.location.pathname}?${params.toString()}`;
+      navigator.clipboard.writeText(url).then(() => {
+        const msg = document.getElementById('shareMsg');
+        msg.textContent = window.t('copiedMsg');
+        setTimeout(() => msg.textContent = '', 3000);
+      });
+    }
+
+    ['taxProfile', 'propPrice', 'ltv', 'termYears', 'fixedTin', 'euribor', 'spread', 'closingFees', 'extraAnnual'].forEach(id => {
+      document.getElementById(id).addEventListener('input', calculateMortgage);
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.initChiYukPage({
+        activeNav: 'mortgage',
+        pageI18n: mortI18n,
+        onRender: calculateMortgage,
+        initFromParams: (params) => {
+          if (params.has('tp')) document.getElementById('taxProfile').value = params.get('tp');
+          if (params.has('pr')) document.getElementById('propPrice').value = params.get('pr');
+          if (params.has('ltv')) document.getElementById('ltv').value = params.get('ltv');
+          if (params.has('yr')) document.getElementById('termYears').value = params.get('yr');
+          if (params.has('tin')) document.getElementById('fixedTin').value = params.get('tin');
+          if (params.has('eur')) document.getElementById('euribor').value = params.get('eur');
+          if (params.has('spr')) document.getElementById('spread').value = params.get('spr');
+          if (params.has('fee')) document.getElementById('closingFees').value = params.get('fee');
+          if (params.has('ext')) document.getElementById('extraAnnual').value = params.get('ext');
+          setPropType(params.get('pt') === 'new' ? 'new' : 'used');
+          setRateMode(params.get('rm') === 'variable' ? 'variable' : 'fixed');
+        }
+      });
+    });
+  </script>
+</body>
+</html>
